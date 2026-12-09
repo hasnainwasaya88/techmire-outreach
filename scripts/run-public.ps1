@@ -1,4 +1,4 @@
-# Keeps Techmire Outreach reachable from the internet through ngrok:
+﻿# Keeps Techmire Outreach reachable from the internet through ngrok:
 # the database, the app (release build) and the ngrok tunnel, restarting any of them that stops.
 # Started at logon by the shortcut that install-autostart.ps1 creates; safe to run by hand too.
 param(
@@ -10,7 +10,10 @@ $ErrorActionPreference = "Continue"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $logs = Join-Path $root "storage\logs"
 New-Item -ItemType Directory -Force $logs | Out-Null
-$app = Join-Path $root "target\release\techmire-outreach.exe"
+$app = @("target\release", "target-test\debug") |
+    ForEach-Object { Join-Path $root "$_\techmire-outreach.exe" } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
 $ngrok = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ngrok.exe"
 
 # One supervisor at a time.
