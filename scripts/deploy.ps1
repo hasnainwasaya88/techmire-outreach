@@ -7,11 +7,22 @@ New-Item -ItemType Directory -Force $runtime | Out-Null
 
 Push-Location $root
 $env:CARGO_TARGET_DIR = Join-Path $root "target-build"
+$env:CARGO_INCREMENTAL = "1"
 try {
+    $started = Get-Date
     cargo build --release
     if ($LASTEXITCODE -ne 0) { throw "Build failed; the running version was left alone." }
-    npm run build
-    if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; the running version was left alone." }
+
+    # Only rebuild the frontend when something under resources/ changed since the last build.
+    $manifest = Get-Item (Join-Path $root "public\build\manifest.json") -ErrorAction SilentlyContinue
+    $changed = Get-ChildItem (Join-Path $root "resources") -Recurse -File |
+        Where-Object { -not $manifest -or $_.LastWriteTime -gt $manifest.LastWriteTime } |
+        Select-Object -First 1
+    if ($changed) {
+        npm run build
+        if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; the running version was left alone." }
+    }
+    Write-Host "Built in $([int]((Get-Date) - $started).TotalSeconds) seconds."
 } finally {
     Pop-Location
 }

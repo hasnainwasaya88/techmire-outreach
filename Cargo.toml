@@ -38,3 +38,8 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Rebuilding the app on this PC: dependencies stay fully optimized; the app's own crate
+# compiles a little faster. Deploy builds also set CARGO_INCREMENTAL=1.
+[profile.release.package.techmire-outreach]
+opt-level = 2
