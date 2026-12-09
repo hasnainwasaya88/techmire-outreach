@@ -53,7 +53,11 @@ impl Window {
                 continue;
             }
 
-            let opens = if offset == 0 && time >= self.start { time } else { self.start };
+            let opens = if offset == 0 && time >= self.start {
+                time
+            } else {
+                self.start
+            };
             if let Ok(moment) = date.to_datetime(opens).in_tz(&self.timezone) {
                 return moment.timestamp();
             }

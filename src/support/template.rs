@@ -40,7 +40,10 @@ pub fn variables(text: &str) -> Vec<Variable> {
             Some((name, fallback)) => (name, Some(fallback.trim().to_owned())),
             None => (inner, None),
         };
-        found.push(Variable { name: name.trim().to_lowercase(), fallback });
+        found.push(Variable {
+            name: name.trim().to_lowercase(),
+            fallback,
+        });
         rest = &after[end + 2..];
     }
 
@@ -74,7 +77,11 @@ pub fn render(text: &str, values: &BTreeMap<String, String>) -> Rendered {
             None => (inner.trim().to_lowercase(), None),
         };
 
-        match values.get(&name).map(|value| value.trim()).filter(|value| !value.is_empty()) {
+        match values
+            .get(&name)
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+        {
             Some(value) => output.push_str(value),
             None => match fallback {
                 Some(fallback) => output.push_str(fallback),
@@ -123,7 +130,9 @@ pub fn warnings(subject: &str, body: &str, known: &[String]) -> Vec<String> {
                 "{{{{{}}}}} isn't a contact field or custom field yet; emails will be held unless it has a fallback.",
                 variable.name
             ));
-        } else if variable.fallback.is_none() && !matches!(variable.name.as_str(), "email" | "sender_name" | "sender_email") {
+        } else if variable.fallback.is_none()
+            && !matches!(variable.name.as_str(), "email" | "sender_name" | "sender_email")
+        {
             warnings.push(format!(
                 "{{{{{}}}}} has no fallback: contacts without it are held for review. Write {{{{{}|...}}}} to send anyway.",
                 variable.name, variable.name

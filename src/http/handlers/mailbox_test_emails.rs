@@ -28,6 +28,7 @@ pub async fn store(
             "This is a test email from Techmire Outreach, sent by {} through {}.\n\nIf you can read this, sending works.",
             user.name, mailbox.email
         ),
+        ..Default::default()
     };
 
     let sent = match SmtpImap::for_mailbox(&mailbox) {
@@ -44,7 +45,7 @@ pub async fn store(
     .await?;
 
     match sent {
-        Ok(()) => {
+        Ok(_) => {
             mailboxes::record_sent(&mailbox).await?;
             mailboxes::record_event(
                 &mailbox,

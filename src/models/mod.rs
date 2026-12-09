@@ -12,8 +12,8 @@ mod user;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use campaign::{
-    Campaign, CampaignPolicy, CampaignStatus, DelayUnit, Direction, Enrollment, EnrollmentStatus, Message, MessageStatus,
-    SequenceStep, Template, TemplatePolicy,
+    Campaign, CampaignPolicy, CampaignStatus, DelayUnit, Direction, Enrollment, EnrollmentStatus, Message,
+    MessageStatus, SequenceStep, Template, TemplatePolicy,
 };
 pub use contact::{
     Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus,

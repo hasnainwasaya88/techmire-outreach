@@ -230,12 +230,19 @@ impl SmtpImap {
         }
         if let Some(references) = &email.references {
             builder = builder.references(
-                references.split_whitespace().map(|id| format!("<{}>", id.trim_matches(['<', '>']))).collect::<Vec<_>>().join(" "),
+                references
+                    .split_whitespace()
+                    .map(|id| format!("<{}>", id.trim_matches(['<', '>'])))
+                    .collect::<Vec<_>>()
+                    .join(" "),
             );
         }
         if let Some(url) = &email.unsubscribe_url {
             builder = builder
-                .raw_header(HeaderValue::new(HeaderName::new_from_ascii_str("List-Unsubscribe"), format!("<{url}>")))
+                .raw_header(HeaderValue::new(
+                    HeaderName::new_from_ascii_str("List-Unsubscribe"),
+                    format!("<{url}>"),
+                ))
                 .raw_header(HeaderValue::new(
                     HeaderName::new_from_ascii_str("List-Unsubscribe-Post"),
                     "List-Unsubscribe=One-Click".to_owned(),
@@ -312,7 +319,11 @@ impl MailProvider for SmtpImap {
         let message = self.message(email)?;
         let response = self.transport()?.send(message).await.map_err(smtp_error)?;
 
-        Ok(format!("{} {}", response.code(), response.message().collect::<Vec<_>>().join(" ")))
+        Ok(format!(
+            "{} {}",
+            response.code(),
+            response.message().collect::<Vec<_>>().join(" ")
+        ))
     }
 }
 
@@ -438,17 +449,27 @@ pub mod fake {
 
     /// Queue the reply for this address's next send (otherwise it's accepted).
     pub fn reply_with(sender: &str, reply: Result<String, ProviderError>) {
-        outboxes().entry(sender.to_lowercase()).or_default().replies.push_back(reply);
+        outboxes()
+            .entry(sender.to_lowercase())
+            .or_default()
+            .replies
+            .push_back(reply);
     }
 
     pub fn sent(sender: &str) -> Vec<OutgoingEmail> {
-        outboxes().get(&sender.to_lowercase()).map(|outbox| outbox.sent.clone()).unwrap_or_default()
+        outboxes()
+            .get(&sender.to_lowercase())
+            .map(|outbox| outbox.sent.clone())
+            .unwrap_or_default()
     }
 
     pub(super) fn take(sender: &str, email: &OutgoingEmail) -> Option<Result<String, ProviderError>> {
         let mut outboxes = outboxes();
         let outbox = outboxes.get_mut(&sender.to_lowercase())?;
-        let reply = outbox.replies.pop_front().unwrap_or_else(|| Ok("250 2.0.0 OK (fake)".to_owned()));
+        let reply = outbox
+            .replies
+            .pop_front()
+            .unwrap_or_else(|| Ok("250 2.0.0 OK (fake)".to_owned()));
         if reply.is_ok() {
             outbox.sent.push(email.clone());
         }
