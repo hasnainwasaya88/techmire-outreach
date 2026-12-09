@@ -578,8 +578,23 @@ async fn admins_set_the_footer_address_in_settings(app: Application) -> laravel:
 }
 
 #[laravel::test]
-async fn working_day_delays_skip_days_the_campaign_does_not_send(_app: Application) -> laravel::Result<()> {
+async fn working_day_delays_skip_days_the_campaign_does_not_send(app: Application) -> laravel::Result<()> {
     use app::support::sending_window::Window;
+
+    let setup = setup(1, 10, 0).await?;
+    let step =
+        SequenceStep::first_where(SequenceStep::campaign_id.eq(setup.campaign.id) & SequenceStep::position.eq(1))
+            .await?
+            .expect("step");
+    app.put(&format!("/steps/{}", step.id))
+        .acting_as(&setup.owner)
+        .json(&serde_json::json!({
+            "subject": "Hello", "body": "Hi", "delay_amount": 3, "delay_unit": "working_days", "reply_in_thread": false,
+        }))
+        .await
+        .assert_redirect();
+    let saved = SequenceStep::find_or_fail(step.id).await?;
+    assert_eq!(saved.delay_unit, DelayUnit::WorkingDays);
 
     let window = Window::new("Europe/London", vec![1, 2, 3, 4, 5], "09:00", "16:00");
     // Thursday 10 Dec 2026, 10:00 London: 3 working days later is Tuesday 15 Dec, 10:00.
