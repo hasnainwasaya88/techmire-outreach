@@ -3,7 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_logs, auth, contacts, dashboard, passwords, sections, verification,
+    audit_logs, auth, contacts, dashboard, domain_checks, domains, mailbox_activation, mailbox_connection_tests,
+    mailbox_test_emails, mailboxes, passwords, sections, verification,
 };
 
 pub fn routes(route: &mut Router) {
@@ -37,24 +38,49 @@ pub fn routes(route: &mut Router) {
             .middleware(Throttle::per_minute(6).bucket("verification-verify"));
     });
 
-    route.middleware(Authenticate).middleware(RequireVerifiedEmail).group(|route| {
-        route.get("/dashboard", dashboard::show);
+    route
+        .middleware(Authenticate)
+        .middleware(RequireVerifiedEmail)
+        .group(|route| {
+            route.get("/dashboard", dashboard::show);
 
-        route.get("/contacts", contacts::index);
-        route.post("/contacts", contacts::store);
-        route.get("/contacts/{contact}", contacts::show);
-        route.put("/contacts/{contact}", contacts::update);
-        route.delete("/contacts/{contact}", contacts::destroy);
+            route.get("/contacts", contacts::index);
+            route.post("/contacts", contacts::store);
+            route.get("/contacts/{contact}", contacts::show);
+            route.put("/contacts/{contact}", contacts::update);
+            route.delete("/contacts/{contact}", contacts::destroy);
 
-        route.get("/audit-logs", audit_logs::index);
+            route.get("/audit-logs", audit_logs::index);
 
-        route.get("/mailboxes", sections::mailboxes);
-        route.get("/domains", sections::domains);
-        route.get("/campaigns", sections::campaigns);
-        route.get("/inbox", sections::inbox);
-        route.get("/suppression", sections::suppression);
-        route.get("/settings", sections::settings);
-    });
+            route.get("/domains", domains::index);
+            route.post("/domains", domains::store);
+            route.get("/domains/{domain}", domains::show);
+            route.put("/domains/{domain}", domains::update);
+            route.delete("/domains/{domain}", domains::destroy);
+            route
+                .post("/domains/{domain}/checks", domain_checks::store)
+                .middleware(Throttle::per_minute(10).bucket("domain-checks"));
+
+            route.get("/mailboxes", mailboxes::index);
+            route.get("/mailboxes/create", mailboxes::create);
+            route.post("/mailboxes", mailboxes::store);
+            route.get("/mailboxes/{mailbox}", mailboxes::show);
+            route.get("/mailboxes/{mailbox}/edit", mailboxes::edit);
+            route.put("/mailboxes/{mailbox}", mailboxes::update);
+            route.delete("/mailboxes/{mailbox}", mailboxes::destroy);
+            route.post("/mailboxes/{mailbox}/activation", mailbox_activation::store);
+            route.delete("/mailboxes/{mailbox}/activation", mailbox_activation::destroy);
+            route
+                .post("/mailboxes/{mailbox}/connection-test", mailbox_connection_tests::store)
+                .middleware(Throttle::per_minute(10).bucket("mailbox-connection-tests"));
+            route
+                .post("/mailboxes/{mailbox}/test-email", mailbox_test_emails::store)
+                .middleware(Throttle::per_minute(5).bucket("mailbox-test-emails"));
+            route.get("/campaigns", sections::campaigns);
+            route.get("/inbox", sections::inbox);
+            route.get("/suppression", sections::suppression);
+            route.get("/settings", sections::settings);
+        });
 
     route.fallback(async || laravel::abort(404));
 }

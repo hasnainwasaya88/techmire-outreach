@@ -32,6 +32,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             name => laravel::config().app.name.clone(),
             auth => auth,
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            error => request.session().ok().and_then(|session| session.get::<String>("error")),
         })
     }
 
