@@ -38,4 +38,7 @@ Get-Process techmire-outreach -ErrorAction SilentlyContinue |
 Start-Sleep 1
 Move-Item $next $current -Force
 
+# Apply any new migrations before the watchdog starts the new version.
+& $current migrate --force 2>&1 | ForEach-Object { "$_" } | Write-Host
+
 Write-Host "Deployed. run-public.ps1 restarts the app, worker and scheduler within a few seconds."
