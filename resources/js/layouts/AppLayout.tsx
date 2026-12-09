@@ -41,7 +41,14 @@ export default function AppLayout({ title, children }: { title: string; children
                                     : 'text-slate-600 hover:bg-slate-100'
                             }`}
                         >
-                            {item.label}
+                            <span className="flex items-center justify-between">
+                                {item.label}
+                                {item.href === '/inbox' && (auth.inbox_unread ?? 0) > 0 && (
+                                    <span className="rounded-full bg-indigo-600 px-1.5 text-xs font-medium text-white">
+                                        {auth.inbox_unread}
+                                    </span>
+                                )}
+                            </span>
                         </Link>
                     ))}
                 </nav>

@@ -101,7 +101,10 @@ where
         .await
         .map_err(|(error, _)| imap_error(error, true))?;
 
-    let inbox = session.examine("INBOX").await.map_err(|error| imap_error(error, false))?;
+    let inbox = session
+        .examine("INBOX")
+        .await
+        .map_err(|error| imap_error(error, false))?;
     let uid_validity = inbox.uid_validity.unwrap_or(0);
     let newest_on_server = inbox.uid_next.map(|next| next.saturating_sub(1));
 
@@ -136,7 +139,10 @@ where
         while let Some(item) = stream.next().await {
             let fetch = item.map_err(|error| imap_error(error, false))?;
             if let (Some(uid), Some(body)) = (fetch.uid, fetch.body()) {
-                messages.push(FetchedMessage { uid, raw: body.to_vec() });
+                messages.push(FetchedMessage {
+                    uid,
+                    raw: body.to_vec(),
+                });
             }
         }
     }
@@ -146,7 +152,10 @@ where
     let last_uid = if truncated {
         uids.last().copied()
     } else {
-        [uids.last().copied(), newest_on_server, continuing].into_iter().flatten().max()
+        [uids.last().copied(), newest_on_server, continuing]
+            .into_iter()
+            .flatten()
+            .max()
     };
 
     Ok(Fetched {

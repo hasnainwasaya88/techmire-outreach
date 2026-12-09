@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{Organization, User};
+use crate::models::{Conversation, Organization, User};
 use crate::support::tenancy;
 
 pub struct HandleInertiaRequests;
@@ -18,8 +18,23 @@ impl inertia::Middleware for HandleInertiaRequests {
                     None => None,
                 };
 
+                let inbox_unread = match user.current_organization_id {
+                    Some(id) => {
+                        Conversation::query()
+                            .filter(
+                                Conversation::in_organization(id)
+                                    & Conversation::with_replies()
+                                    & Conversation::is_unread.eq(true),
+                            )
+                            .count()
+                            .await?
+                    }
+                    None => 0,
+                };
+
                 json!({
                     "user": { "id": user.id, "name": user.name, "email": user.email },
+                    "inbox_unread": inbox_unread,
                     "organization": organization.map(|org| json!({ "id": org.id, "name": org.name })),
                     "role": tenancy::role(user).await?,
                     "abilities": tenancy::abilities(user).await?,

@@ -4,9 +4,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     audit_logs, auth, contact_data_exports, contact_exports, contact_list_members, contact_lists,
-    contact_verifications, contacts, dashboard, domain_checks, domains, import_confirmations, imports,
-    mailbox_activation, mailbox_connection_tests, mailbox_test_emails, mailboxes, passwords, sections, settings,
-    suppression_exports, suppression_imports, suppressions, verification, verification_runs,
+    contact_verifications, contacts, conversation_replies, conversations, dashboard, domain_checks, domains,
+    import_confirmations, imports, inbox_message_categories, inbox_syncs, mailbox_activation, mailbox_connection_tests,
+    mailbox_test_emails, mailboxes, passwords, sections, settings, suppression_exports, suppression_imports,
+    suppressions, verification, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
@@ -110,7 +111,19 @@ pub fn routes(route: &mut Router) {
                 .post("/mailboxes/{mailbox}/test-email", mailbox_test_emails::store)
                 .middleware(Throttle::per_minute(5).bucket("mailbox-test-emails"));
             route.get("/campaigns", sections::campaigns);
-            route.get("/inbox", sections::inbox);
+            route.get("/inbox", conversations::index);
+            route
+                .post("/inbox/sync", inbox_syncs::store)
+                .middleware(Throttle::per_minute(6).bucket("inbox-sync"));
+            route.put(
+                "/inbox/messages/{inbox_message}/category",
+                inbox_message_categories::update,
+            );
+            route.get("/inbox/{conversation}", conversations::show);
+            route.put("/inbox/{conversation}", conversations::update);
+            route
+                .post("/inbox/{conversation}/replies", conversation_replies::store)
+                .middleware(Throttle::per_minute(20).bucket("inbox-replies"));
         });
 
     route.fallback(async || laravel::abort(404));

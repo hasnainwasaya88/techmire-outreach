@@ -1,18 +1,19 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, model};
+use laravel::model::model;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Ability, Contact, Direction, Mailbox, MessageStatus, User};
+use crate::models::{Ability, Direction, MessageStatus, User};
 use crate::support::tenancy::{self, TenantOwned};
 
 /// What an incoming email is, decided by the classifier and changeable by a person.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum InboxCategory {
     /// A person wrote back.
+    #[default]
     Reply,
     Interested,
     NotInterested,
@@ -76,11 +77,6 @@ pub struct Conversation {
     pub last_inbound_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
-
-    #[belongs_to]
-    pub contact: BelongsTo<Contact>,
-    #[belongs_to]
-    pub mailbox: BelongsTo<Mailbox>,
 }
 
 impl Conversation {
@@ -154,6 +150,16 @@ impl InboxMessage {
 impl TenantOwned for InboxMessage {
     fn tenant_id(&self) -> u64 {
         self.organization_id
+    }
+}
+
+pub struct InboxMessagePolicy;
+
+#[policy]
+impl InboxMessagePolicy {
+    /// Changing what an incoming email was classified as.
+    pub async fn update(user: &User, message: &InboxMessage) -> laravel::Result<Access> {
+        tenancy::access_to(user, message, Ability::InboxReply).await
     }
 }
 

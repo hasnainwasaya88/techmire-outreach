@@ -13,6 +13,7 @@ export interface SharedProps {
         organization?: { id: number; name: string } | null;
         role?: string | null;
         abilities?: string[];
+        inbox_unread?: number;
     };
     [key: string]: unknown;
 }
