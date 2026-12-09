@@ -1,5 +1,5 @@
 use laravel::prelude::*;
-use laravel::queue;
+use laravel::task;
 use serde_json::json;
 
 use crate::actions::audit::{self, Entry};
@@ -11,7 +11,7 @@ use crate::support::tenancy;
 const MAX_PER_RUN: u64 = 10_000;
 const BATCH: usize = 100;
 
-/// Queues checks for the unverified contacts matching the page's filters; a worker does them.
+/// Starts checks for the unverified contacts matching the page's filters, in the background.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<ContactFilters>,
@@ -31,6 +31,9 @@ pub async fn store(
         return Ok(Redirect::back().with("status", "No unverified contacts to check."));
     }
 
+    // Runs in this process rather than on the queue: the database queue needs row locks with
+    // SKIP LOCKED, which this MariaDB (10.4) lacks. Checks are idempotent, so if the app
+    // restarts midway, clicking again picks up the rest.
     let jobs: Vec<_> = ids
         .chunks(BATCH)
         .map(|chunk| VerifyContacts {
@@ -39,7 +42,12 @@ pub async fn store(
             contact_ids: chunk.to_vec(),
         })
         .collect();
-    queue::bulk(jobs).await?;
+    task::background(async move {
+        for job in jobs {
+            job.dispatch_sync().await?;
+        }
+        Ok(())
+    })?;
 
     audit::record(
         &request,
