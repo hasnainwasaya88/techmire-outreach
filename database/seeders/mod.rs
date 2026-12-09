@@ -21,7 +21,10 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    update!(user { current_organization_id: organization.id }).await?;
+    update!(user {
+        current_organization_id: organization.id
+    })
+    .await?;
 
     Ok(())
 }

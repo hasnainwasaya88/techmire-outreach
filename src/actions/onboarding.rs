@@ -32,7 +32,10 @@ pub async fn register(sign_up: SignUp<'_>) -> laravel::Result<User> {
         })
         .await?;
 
-        update!(user { current_organization_id: organization.id }).await?;
+        update!(user {
+            current_organization_id: organization.id
+        })
+        .await?;
 
         Ok(user)
     })

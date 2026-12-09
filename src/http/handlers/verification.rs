@@ -15,10 +15,7 @@ pub async fn notice(user: Authenticated<User>) -> Response {
     inertia::render("auth/VerifyEmail", props! { "email" => &user.email }).into_response()
 }
 
-pub async fn resend(
-    user: Authenticated<User>,
-    verification: EmailVerification<User>,
-) -> laravel::Result<Redirect> {
+pub async fn resend(user: Authenticated<User>, verification: EmailVerification<User>) -> laravel::Result<Redirect> {
     if user.has_verified_email() {
         return Ok(Redirect::intended(dashboard::show, ()));
     }

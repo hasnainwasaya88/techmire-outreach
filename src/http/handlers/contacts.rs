@@ -50,7 +50,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     let can_create = user.can(ContactPolicy::create, ()).await?;
 
-    Ok(inertia::render("Contacts/Index", props! { contacts, "canCreate" => can_create }))
+    Ok(inertia::render(
+        "Contacts/Index",
+        props! { contacts, "canCreate" => can_create },
+    ))
 }
 
 pub async fn store(
@@ -147,7 +150,9 @@ pub async fn destroy(
 
     audit::record(
         &request,
-        Entry::new("contact.deleted", &user).on("contact", id).changes(json!({ "email": email })),
+        Entry::new("contact.deleted", &user)
+            .on("contact", id)
+            .changes(json!({ "email": email })),
     )
     .await?;
 

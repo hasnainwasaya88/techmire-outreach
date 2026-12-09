@@ -47,7 +47,11 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 
     rate_limit::check(&key, limit).await??;
 
-    let user = match auth.attempt(&login.email, &login.password).remember(login.remember).await {
+    let user = match auth
+        .attempt(&login.email, &login.password)
+        .remember(login.remember)
+        .await
+    {
         Ok(user) => user,
         Err(error) => {
             rate_limit::hit(&key, limit).await?;

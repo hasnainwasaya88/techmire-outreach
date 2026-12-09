@@ -57,14 +57,14 @@ pub fn same_organization(user: &User, record: &impl TenantOwned) -> Access {
 }
 
 pub async fn access(user: &User, ability: Ability) -> laravel::Result<Access> {
-    Ok(if allows(user, ability).await? { Access::allow() } else { Access::deny("You do not have permission to do that.") })
+    Ok(if allows(user, ability).await? {
+        Access::allow()
+    } else {
+        Access::deny("You do not have permission to do that.")
+    })
 }
 
-pub async fn access_to(
-    user: &User,
-    record: &impl TenantOwned,
-    ability: Ability,
-) -> laravel::Result<Access> {
+pub async fn access_to(user: &User, record: &impl TenantOwned, ability: Ability) -> laravel::Result<Access> {
     let scoped = same_organization(user, record);
 
     if !scoped.allowed() {
@@ -85,8 +85,7 @@ pub async fn abilities(user: &User) -> laravel::Result<Vec<Ability>> {
 
     RolePermission::query()
         .filter(
-            RolePermission::organization_id.eq(membership.organization_id)
-                & RolePermission::role.eq(membership.role),
+            RolePermission::organization_id.eq(membership.organization_id) & RolePermission::role.eq(membership.role),
         )
         .pluck(RolePermission::ability)
         .await

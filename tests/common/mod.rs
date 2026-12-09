@@ -11,9 +11,17 @@ pub async fn organization(name: &str) -> laravel::Result<Organization> {
 pub async fn member(organization: &Organization, role: Role) -> laravel::Result<User> {
     let mut user = User::factory().create().await?;
 
-    create!(Membership { organization, user: &user, role }).await?;
+    create!(Membership {
+        organization,
+        user: &user,
+        role
+    })
+    .await?;
 
-    update!(user { current_organization_id: organization.id }).await?;
+    update!(user {
+        current_organization_id: organization.id
+    })
+    .await?;
 
     Ok(user)
 }

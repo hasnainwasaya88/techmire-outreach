@@ -36,7 +36,10 @@ async fn another_organizations_contact_is_not_found(app: Application) -> laravel
     let user = common::member(&school_a, Role::OrgAdmin).await?;
     let foreign = contact_in(school_b.id, "head@b.example").await?;
 
-    app.get(format!("/contacts/{}", foreign.id)).acting_as(&user).await.assert_not_found();
+    app.get(format!("/contacts/{}", foreign.id))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
 
     Ok(())
 }
@@ -67,7 +70,10 @@ async fn another_organizations_contact_cannot_be_deleted(app: Application) -> la
     let user = common::member(&school_a, Role::OrgAdmin).await?;
     let foreign = contact_in(school_b.id, "head@b.example").await?;
 
-    app.delete(format!("/contacts/{}", foreign.id)).acting_as(&user).await.assert_not_found();
+    app.delete(format!("/contacts/{}", foreign.id))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
 
     assert!(Contact::find(foreign.id).await?.is_some());
 
@@ -85,10 +91,14 @@ async fn contacts_are_created_in_the_users_organization_and_audited(app: Applica
         .await
         .assert_redirect();
 
-    let contact = Contact::first_where(Contact::email.eq("bursar@example.org")).await?.expect("contact created");
+    let contact = Contact::first_where(Contact::email.eq("bursar@example.org"))
+        .await?
+        .expect("contact created");
     assert_eq!(contact.organization_id, school_a.id);
 
-    let log = AuditLog::first_where(AuditLog::action.eq("contact.created")).await?.expect("audit entry");
+    let log = AuditLog::first_where(AuditLog::action.eq("contact.created"))
+        .await?
+        .expect("audit entry");
     assert_eq!(log.organization_id, Some(school_a.id));
     assert_eq!(log.user_id, Some(user.id));
     assert_eq!(log.subject_id, Some(contact.id));
@@ -109,7 +119,13 @@ async fn the_same_email_may_exist_in_two_organizations(app: Application) -> lara
         .await
         .assert_redirect();
 
-    assert_eq!(Contact::query().filter(Contact::email.eq("shared@example.org")).count().await?, 2);
+    assert_eq!(
+        Contact::query()
+            .filter(Contact::email.eq("shared@example.org"))
+            .count()
+            .await?,
+        2
+    );
 
     Ok(())
 }
@@ -120,7 +136,10 @@ async fn roles_without_the_ability_are_forbidden(app: Application) -> laravel::R
     let rep = common::member(&school_a, Role::SalesRep).await?;
     let contact = contact_in(school_a.id, "head@a.example").await?;
 
-    app.delete(format!("/contacts/{}", contact.id)).acting_as(&rep).await.assert_forbidden();
+    app.delete(format!("/contacts/{}", contact.id))
+        .acting_as(&rep)
+        .await
+        .assert_forbidden();
     app.get("/audit-logs").acting_as(&rep).await.assert_forbidden();
 
     assert!(Contact::find(contact.id).await?.is_some());
@@ -134,8 +153,18 @@ async fn analysts_can_read_their_organizations_audit_log(app: Application) -> la
     let school_b = common::organization("School B").await?;
     let analyst = common::member(&school_a, Role::Analyst).await?;
 
-    create!(AuditLog { organization_id: school_a.id, action: "ours", created_at: laravel::now() }).await?;
-    create!(AuditLog { organization_id: school_b.id, action: "theirs", created_at: laravel::now() }).await?;
+    create!(AuditLog {
+        organization_id: school_a.id,
+        action: "ours",
+        created_at: laravel::now()
+    })
+    .await?;
+    create!(AuditLog {
+        organization_id: school_b.id,
+        action: "theirs",
+        created_at: laravel::now()
+    })
+    .await?;
 
     app.get("/audit-logs")
         .acting_as(&analyst)

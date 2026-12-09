@@ -46,10 +46,7 @@ pub async fn send_reset_link(
 }
 
 #[laravel::auth::page(reset_password)]
-pub async fn show_reset_password(
-    Params(token): Params<String>,
-    Query(ResetLink { email }): Query<ResetLink>,
-) -> Page {
+pub async fn show_reset_password(Params(token): Params<String>, Query(ResetLink { email }): Query<ResetLink>) -> Page {
     inertia::render("auth/ResetPassword", props! { "token" => token, "email" => email })
 }
 

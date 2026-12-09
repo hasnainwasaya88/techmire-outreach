@@ -14,7 +14,12 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     pub fn new(action: &'a str, user: &'a User) -> Self {
-        Self { action, user, subject: None, changes: None }
+        Self {
+            action,
+            user,
+            subject: None,
+            changes: None,
+        }
     }
 
     pub fn on(mut self, subject_type: &'a str, subject_id: u64) -> Self {
