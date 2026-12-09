@@ -208,12 +208,12 @@ export default function Show({
                     <h2 className="mb-3 font-semibold">History</h2>
                     <ul className="space-y-2 text-sm">
                         {events.map((event) => (
-                            <li key={event.id} className="flex gap-3">
+                            <li key={event.id} className="flex items-start gap-3">
                                 <StatusBadge
                                     status={event.level === 'error' ? 'error' : 'pending'}
                                     label={event.kind.replace('_', ' ')}
                                 />
-                                <span className="flex-1 break-all">{event.message}</span>
+                                <span className="min-w-0 flex-1 break-words">{event.message}</span>
                                 <span className="text-xs whitespace-nowrap text-slate-400">
                                     {new Date(event.created_at).toLocaleString()}
                                 </span>

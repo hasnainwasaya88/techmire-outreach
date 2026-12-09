@@ -88,7 +88,7 @@ export default function Show({ domain, mailboxes, mailboxLimitTotal, canManage }
                     <h2 className="mb-3 font-semibold">What to fix</h2>
                     <ul className="space-y-2 text-sm">
                         {domain.recommendations.map((recommendation) => (
-                            <li key={recommendation.record} className="flex gap-3">
+                            <li key={recommendation.record} className="flex items-start gap-3">
                                 <StatusBadge status={recommendation.status} label={recommendation.record} />
                                 <span>{recommendation.message}</span>
                             </li>

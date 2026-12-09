@@ -11,7 +11,7 @@ const tones: Record<string, string> = {
 export default function StatusBadge({ status, label }: { status: string; label?: string }) {
     return (
         <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${tones[status] ?? tones.pending}`}
+            className={`inline-flex shrink-0 items-center rounded-full whitespace-nowrap px-2 py-0.5 text-xs font-medium ring-1 ${tones[status] ?? tones.pending}`}
         >
             {label ?? status}
         </span>
