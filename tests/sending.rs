@@ -586,9 +586,9 @@ async fn working_day_delays_skip_days_the_campaign_does_not_send(app: Applicatio
         SequenceStep::first_where(SequenceStep::campaign_id.eq(setup.campaign.id) & SequenceStep::position.eq(1))
             .await?
             .expect("step");
-    app.put(&format!("/steps/{}", step.id))
+    app.put(format!("/steps/{}", step.id))
         .acting_as(&setup.owner)
-        .json(&serde_json::json!({
+        .json(serde_json::json!({
             "subject": "Hello", "body": "Hi", "delay_amount": 3, "delay_unit": "working_days", "reply_in_thread": false,
         }))
         .await
