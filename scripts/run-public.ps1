@@ -39,14 +39,14 @@ function Start-Piece($name, $file, $arguments) {
         -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
 }
 
-$queueReady = $false
+$queueReady = $true
 $web = $null
 $worker = $null
 $tunnel = $null
 $lastSchedule = [datetime]::MinValue
 
 while ($true) {
-    if (-not (Test-Port 3307)) {
+    if (-not (Test-Port 3308)) {
         Write-Log "database not reachable; starting it"
         & (Join-Path $PSScriptRoot "start-db.ps1") | Out-Null
         Start-Sleep 5
@@ -64,8 +64,7 @@ while ($true) {
         if (-not (Test-Running $web) -and -not (Test-Port $Port)) {
             $web = Start-Piece "app" $app @("serve")
         }
-        # The database queue needs SKIP LOCKED (MariaDB 10.6+). This server runs 10.4, so the
-        # worker stays off until the database is upgraded and $queueReady is set to $true.
+        # The database queue needs SKIP LOCKED (MariaDB 10.6+); set $queueReady to $false on an older server.
         if (-not (Test-Running $worker) -and $queueReady) {
             $worker = Start-Piece "worker" $app @("queue:work", "--concurrency=4")
         }
