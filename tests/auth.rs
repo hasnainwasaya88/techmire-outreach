@@ -207,3 +207,33 @@ async fn users_can_reset_their_password(app: Application) -> laravel::Result<()>
 
     Ok(())
 }
+
+fn app_with_registration_closed() -> Application {
+    app::testing::configure()
+        .with_env("REGISTRATION_OPEN", "false")
+        .create()
+}
+
+#[laravel::test(app = app_with_registration_closed)]
+async fn registration_can_be_closed(app: Application) -> laravel::Result<()> {
+    app.get("/register").await.assert_not_found();
+    app.post("/register")
+        .form([
+            ("name", "Stranger"),
+            ("organization", "Someone Else"),
+            ("email", "stranger@example.com"),
+            ("password", "correct-horse-battery"),
+            ("password_confirmation", "correct-horse-battery"),
+        ])
+        .await
+        .assert_not_found()
+        .assert_guest();
+
+    assert!(
+        User::first_where(User::email.eq("stranger@example.com"))
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}

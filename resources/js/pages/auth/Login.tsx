@@ -3,7 +3,7 @@ import { Form, Link } from '@inertiajs/react';
 import Field from '../../components/Field';
 import GuestLayout from '../../layouts/GuestLayout';
 
-export default function Login() {
+export default function Login({ registration_open }: { registration_open: boolean }) {
     return (
         <GuestLayout title="Log in">
             <Form action="/login" method="post" className="flex flex-col gap-4">
@@ -30,9 +30,11 @@ export default function Login() {
                             <Link href="/forgot-password" className="text-indigo-600">
                                 Forgot password?
                             </Link>
-                            <Link href="/register" className="text-indigo-600">
-                                Create an account
-                            </Link>
+                            {registration_open && (
+                                <Link href="/register" className="text-indigo-600">
+                                    Create an account
+                                </Link>
+                            )}
                         </div>
                     </>
                 )}

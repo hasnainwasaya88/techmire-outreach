@@ -1,4 +1,5 @@
 use laravel::auth::{Auth, EmailVerification};
+use laravel::config::Section;
 use laravel::hash::Password;
 use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
@@ -7,6 +8,7 @@ use laravel::validation::ValidRequest;
 
 use crate::actions::audit::{self, Entry};
 use crate::actions::onboarding::{self, SignUp};
+use crate::config::services::Signup;
 use crate::http::handlers::dashboard;
 use crate::models::User;
 
@@ -37,8 +39,8 @@ pub struct Register {
 }
 
 #[laravel::auth::page(login)]
-pub async fn show_login() -> Page {
-    inertia::render("auth/Login", props! {})
+pub async fn show_login(signup: Section<Signup>) -> Page {
+    inertia::render("auth/Login", props! { registration_open => signup.open })
 }
 
 pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {
@@ -66,15 +68,24 @@ pub async fn login(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
     Ok(Redirect::intended(dashboard::show, ()))
 }
 
-pub async fn show_register() -> Page {
-    inertia::render("auth/Register", props! {})
+pub async fn show_register(signup: Section<Signup>) -> laravel::Result<Page> {
+    if !signup.open {
+        laravel::abort!(404);
+    }
+
+    Ok(inertia::render("auth/Register", props! {}))
 }
 
 pub async fn register(
+    signup: Section<Signup>,
     auth: Auth<User>,
     verification: EmailVerification<User>,
     form: ValidRequest<Register>,
 ) -> laravel::Result<Redirect> {
+    if !signup.open {
+        laravel::abort!(404);
+    }
+
     let user = onboarding::register(SignUp {
         name: &form.name,
         email: &form.email,
