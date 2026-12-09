@@ -4,8 +4,10 @@ use laravel::db;
 use laravel::model::{create, update};
 use serde_json::json;
 
-use crate::actions::contacts;
-use crate::models::{Contact, ContactStatus, Suppression, SuppressionKind, SuppressionReason, VerificationStatus};
+use crate::actions::{contacts, enrollments};
+use crate::models::{
+    Contact, ContactStatus, EnrollmentStatus, Suppression, SuppressionKind, SuppressionReason, VerificationStatus,
+};
 
 /// Lowercases and trims a value, and works out whether it's an address or a whole domain.
 pub fn normalize(value: &str) -> Option<(SuppressionKind, String)> {
@@ -158,6 +160,12 @@ pub async fn add(
 
     for mut contact in affected {
         update!(contact { status }).await?;
+        let ended = match reason {
+            SuppressionReason::Bounced => EnrollmentStatus::Bounced,
+            SuppressionReason::Unsubscribed => EnrollmentStatus::Unsubscribed,
+            _ => EnrollmentStatus::Removed,
+        };
+        enrollments::stop_for_contact(contact.id, ended, &format!("Suppressed ({}).", reason_label(reason))).await?;
         contacts::log_activity(
             &contact,
             user_id,

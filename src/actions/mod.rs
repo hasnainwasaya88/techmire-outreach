@@ -1,4 +1,5 @@
 pub mod audit;
+pub mod campaigns;
 pub mod contacts;
 pub mod domains;
 pub mod enrollments;
@@ -6,4 +7,5 @@ pub mod imports;
 pub mod mailboxes;
 pub mod onboarding;
 pub mod privacy;
+pub mod sending;
 pub mod suppression;

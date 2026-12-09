@@ -1,0 +1,545 @@
+mod common;
+
+use app::actions::{campaigns, sending, suppression};
+use app::models::{
+    Campaign, CampaignStatus, Contact, ContactList, ContactStatus, DelayUnit, Enrollment, EnrollmentStatus, Mailbox,
+    MailboxStatus, Message, MessageStatus, Organization, Role, SequenceStep, Suppression, SuppressionKind,
+    SuppressionReason, User,
+};
+use app::support::mail_provider::{self, ErrorKind, ProviderError};
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, ToSpan};
+
+/// Monday 11 January 2027, 10:00 in London (GMT, so UTC too).
+fn monday_morning() -> Timestamp {
+    "2027-01-11T10:00:00Z".parse().expect("timestamp")
+}
+
+struct Setup {
+    organization: Organization,
+    owner: User,
+    mailbox: Mailbox,
+    campaign: Campaign,
+    contacts: Vec<Contact>,
+}
+
+async fn setup(contacts: usize, daily_limit: i32, gap_seconds: i32) -> laravel::Result<Setup> {
+    let mut organization = common::organization("Techmire").await?;
+    update!(organization {
+        postal_address: Some("1 High Street, Leeds LS1 1AA".to_owned())
+    })
+    .await?;
+    let owner = common::member(&organization, Role::CampaignManager).await?;
+
+    // Tests run side by side and share the fake outbox, so every sender address is unique.
+    let sender = format!("sender-{}@techmire.example", laravel::str::random(12).to_lowercase());
+    let mut mailbox = create!(Mailbox::factory() {
+        organization_id: organization.id,
+        email: sender.clone(),
+        from_name: "Hassan Abbas",
+        smtp_password: "secret",
+    })
+    .await?;
+    update!(mailbox {
+        status: MailboxStatus::Connected,
+        is_active: true,
+        daily_limit,
+        min_gap_seconds: gap_seconds,
+    })
+    .await?;
+    mail_provider::fake::install(&sender);
+
+    let list = create!(ContactList {
+        organization_id: organization.id,
+        name: "Independent schools"
+    })
+    .await?;
+    let mut people = Vec::new();
+    for n in 0..contacts {
+        let contact = create!(Contact::factory() {
+            organization_id: organization.id,
+            email: format!("head{n}.{}@school{n}.sch.uk", organization.id),
+            first_name: Some(format!("Head{n}")),
+        })
+        .await?;
+        list.contacts().attach(&contact).await?;
+        people.push(contact);
+    }
+
+    let campaign = create!(Campaign {
+        organization_id: organization.id,
+        owner_id: Some(owner.id),
+        name: "Spring outreach",
+        status: CampaignStatus::Draft,
+        timezone: "Europe/London",
+        working_days: "1,2,3,4,5",
+        window_start: "09:00",
+        window_end: "16:00",
+        daily_limit: 100,
+        stop_on_reply: true,
+    })
+    .await?;
+    campaign.lists().attach(&list).await?;
+    campaign.mailboxes().attach(&mailbox).await?;
+    for (position, (subject, body, delay)) in [
+        (
+            "Quick question, {{first_name|there}}",
+            "Hi {{first_name|there}},\n\nHello from {{sender_name}}.",
+            0,
+        ),
+        ("", "Just following up, {{first_name|there}}.", 3),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        create!(SequenceStep {
+            organization_id: organization.id,
+            campaign_id: campaign.id,
+            position: position as i32 + 1,
+            delay_amount: delay,
+            delay_unit: DelayUnit::Days,
+            reply_in_thread: position > 0,
+            subject,
+            body,
+        })
+        .await?;
+    }
+
+    Ok(Setup {
+        organization,
+        owner,
+        mailbox,
+        campaign,
+        contacts: people,
+    })
+}
+
+async fn launched(setup: &mut Setup) -> laravel::Result<()> {
+    update!(setup.campaign {
+        reviewed_by: Some(setup.owner.id),
+        reviewed_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    campaigns::launch(&mut setup.campaign).await?;
+    Ok(())
+}
+
+async fn outbound(campaign_id: u64) -> laravel::Result<Vec<Message>> {
+    Message::query()
+        .filter(Message::campaign_id.eq(campaign_id))
+        .order_by(Message::id.asc())
+        .get()
+        .await
+}
+
+#[laravel::test]
+async fn launch_needs_the_checklist_and_the_owners_review(app: Application) -> laravel::Result<()> {
+    let setup = setup(2, 50, 0).await?;
+    let colleague = common::member(&setup.organization, Role::CampaignManager).await?;
+    let url = format!("/campaigns/{}", setup.campaign.id);
+
+    app.post(format!("{url}/launch"))
+        .acting_as(&setup.owner)
+        .from(&url)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Campaign::find_or_fail(setup.campaign.id).await?.status,
+        CampaignStatus::Draft
+    );
+
+    // Only the owner (or an admin) can sign it off.
+    app.post(format!("{url}/review"))
+        .acting_as(&colleague)
+        .await
+        .assert_forbidden();
+    app.post(format!("{url}/review"))
+        .acting_as(&setup.owner)
+        .from(&url)
+        .await
+        .assert_redirect();
+
+    app.post(format!("{url}/launch"))
+        .acting_as(&setup.owner)
+        .from(&url)
+        .await
+        .assert_redirect();
+    let campaign = Campaign::find_or_fail(setup.campaign.id).await?;
+    assert_eq!(campaign.status, CampaignStatus::Active);
+    assert_eq!(
+        Enrollment::query()
+            .filter(Enrollment::campaign_id.eq(campaign.id))
+            .count()
+            .await?,
+        2
+    );
+
+    app.get(&url)
+        .acting_as(&setup.owner)
+        .await
+        .assert_inertia()
+        .component("Campaigns/Show");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_organization_cannot_see_or_launch_a_campaign(app: Application) -> laravel::Result<()> {
+    let setup = setup(1, 50, 0).await?;
+    let other = common::organization("Elsewhere").await?;
+    let outsider = common::member(&other, Role::OrgAdmin).await?;
+    let url = format!("/campaigns/{}", setup.campaign.id);
+
+    app.get(&url).acting_as(&outsider).await.assert_not_found();
+    app.post(format!("{url}/launch"))
+        .acting_as(&outsider)
+        .await
+        .assert_not_found();
+    app.post(format!("{url}/review"))
+        .acting_as(&outsider)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_step_is_sent_once_with_footer_and_unsubscribe_link(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(2, 50, 0).await?;
+    launched(&mut setup).await?;
+
+    let first = sending::tick().await?;
+    assert_eq!(first.sent, 2);
+    // Running again (or twice at once) never sends a step twice.
+    let again = sending::tick().await?;
+    assert_eq!(again.sent, 0);
+
+    let sent = mail_provider::fake::sent(&setup.mailbox.email);
+    assert_eq!(sent.len(), 2);
+    let email = &sent[0];
+    assert!(email.subject.starts_with("Quick question, Head"));
+    assert!(email.text.contains("Hello from Hassan Abbas."));
+    assert!(email.text.contains("Techmire Solutions · 1 High Street, Leeds LS1 1AA"));
+    assert!(email.text.contains("/u/"));
+    assert!(
+        email
+            .unsubscribe_url
+            .as_deref()
+            .is_some_and(|url| url.contains("signature="))
+    );
+    assert!(email.message_id.as_deref().is_some_and(|id| !id.contains('<')));
+
+    let messages = outbound(setup.campaign.id).await?;
+    assert_eq!(messages.len(), 2);
+    assert!(messages.iter().all(|message| message.status == MessageStatus::Sent));
+    assert_eq!(
+        messages[0].idempotency_key.as_deref(),
+        Some(format!("enrollment:{}:step:1", messages[0].enrollment_id.unwrap_or_default()).as_str())
+    );
+
+    // The follow-up is due three days later, as a reply in the same thread.
+    let enrollment = Enrollment::find_or_fail(messages[0].enrollment_id.unwrap_or_default()).await?;
+    assert_eq!(enrollment.current_step, 1);
+    assert_eq!(enrollment.next_send_at, Some(monday_morning() + 72.hours()));
+
+    app.travel(72.hours());
+    assert_eq!(sending::tick().await?.sent, 2);
+    let follow_up = &mail_provider::fake::sent(&setup.mailbox.email)[2];
+    assert!(follow_up.subject.starts_with("Re: Quick question"));
+    assert_eq!(follow_up.in_reply_to, sent[0].message_id);
+
+    let enrollment = Enrollment::find_or_fail(enrollment.id).await?;
+    assert_eq!(enrollment.status, EnrollmentStatus::Completed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn mailbox_daily_limit_and_gap_are_respected(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(5, 2, 0).await?;
+    launched(&mut setup).await?;
+
+    assert_eq!(sending::tick().await?.sent, 2);
+    assert_eq!(sending::tick().await?.sent, 0);
+    let waiting = outbound(setup.campaign.id)
+        .await?
+        .iter()
+        .filter(|message| message.status == MessageStatus::Scheduled)
+        .count();
+    assert_eq!(waiting, 3);
+
+    // The next working day the limit resets.
+    app.travel(24.hours());
+    assert_eq!(sending::tick().await?.sent, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_gap_between_sends_spaces_out_a_mailbox(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(3, 50, 120).await?;
+    launched(&mut setup).await?;
+
+    assert_eq!(sending::tick().await?.sent, 1);
+    app.travel(1.minutes());
+    assert_eq!(sending::tick().await?.sent, 0);
+    app.travel(5.minutes());
+    assert_eq!(sending::tick().await?.sent, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn two_workers_at_once_never_exceed_the_limit(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(4, 1, 0).await?;
+    launched(&mut setup).await?;
+    sending::plan().await?;
+
+    let mut first = sending::Summary::default();
+    let mut second = sending::Summary::default();
+    let (a, b) = tokio::join!(sending::deliver(&mut first), sending::deliver(&mut second));
+    a?;
+    b?;
+
+    assert_eq!(first.sent + second.sent, 1);
+    assert_eq!(mail_provider::fake::sent(&setup.mailbox.email).len(), 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nothing_sends_outside_working_hours(app: Application) -> laravel::Result<()> {
+    // Saturday.
+    app.travel_to(monday_morning() - 48.hours());
+    let mut setup = setup(1, 50, 0).await?;
+    launched(&mut setup).await?;
+
+    assert_eq!(sending::tick().await?.sent, 0);
+    let enrollment = Enrollment::first_where(Enrollment::campaign_id.eq(setup.campaign.id))
+        .await?
+        .expect("enrollment");
+    assert_eq!(
+        enrollment.next_send_at,
+        Some("2027-01-11T09:00:00Z".parse().expect("time"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_suppressed_after_planning_is_not_emailed(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(1, 50, 0).await?;
+    launched(&mut setup).await?;
+    sending::plan().await?;
+
+    suppression::add(
+        setup.organization.id,
+        SuppressionKind::Domain,
+        setup.contacts[0].email.split('@').nth(1).unwrap_or_default(),
+        SuppressionReason::DoNotContact,
+        None,
+        None,
+    )
+    .await?;
+
+    let mut summary = sending::Summary::default();
+    sending::deliver(&mut summary).await?;
+    assert_eq!(summary.sent, 0);
+    assert!(mail_provider::fake::sent(&setup.mailbox.email).is_empty());
+    assert_eq!(outbound(setup.campaign.id).await?[0].status, MessageStatus::Cancelled);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unsubscribing_suppresses_the_contact_and_cancels_what_is_left(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(1, 50, 0).await?;
+    launched(&mut setup).await?;
+    sending::tick().await?;
+
+    let link = mail_provider::fake::sent(&setup.mailbox.email)[0]
+        .unsubscribe_url
+        .clone()
+        .expect("unsubscribe url");
+    let path = link.find("/u/").map(|start| link[start..].to_owned()).expect("path");
+
+    app.get(&path)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Unsubscribe");
+    app.get(path.replace("signature=", "signature=x"))
+        .await
+        .assert_forbidden();
+
+    // The one-click POST from a mail provider: no session, no CSRF token.
+    app.post(&path).await.assert_redirect();
+
+    let contact = Contact::find_or_fail(setup.contacts[0].id).await?;
+    assert_eq!(contact.status, ContactStatus::Unsubscribed);
+    assert!(
+        Suppression::query()
+            .filter(Suppression::organization_id.eq(setup.organization.id) & Suppression::value.eq(&contact.email))
+            .exists()
+            .await?
+    );
+    let enrollment = Enrollment::first_where(Enrollment::contact_id.eq(contact.id))
+        .await?
+        .expect("enrollment");
+    assert_eq!(enrollment.status, EnrollmentStatus::Unsubscribed);
+
+    app.travel(72.hours());
+    assert_eq!(sending::tick().await?.sent, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn temporary_failures_retry_and_hard_bounces_suppress(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(2, 50, 0).await?;
+    launched(&mut setup).await?;
+    let sender = setup.mailbox.email.clone();
+    mail_provider::fake::reply_with(
+        &sender,
+        Err(ProviderError::new(ErrorKind::Connection, "try later").with_code(421)),
+    );
+    mail_provider::fake::reply_with(
+        &sender,
+        Err(ProviderError::new(ErrorKind::Rejected, "no such user").with_code(550)),
+    );
+
+    let summary = sending::tick().await?;
+    assert_eq!(summary.failed, 2);
+    let messages = outbound(setup.campaign.id).await?;
+    let retrying = messages
+        .iter()
+        .find(|message| message.status == MessageStatus::Retrying)
+        .expect("retrying");
+    assert_eq!(retrying.next_attempt_at, Some(monday_morning() + 5.minutes()));
+    let bounced = messages
+        .iter()
+        .find(|message| message.status == MessageStatus::Bounced)
+        .expect("bounced");
+    let contact = Contact::find_or_fail(bounced.contact_id.unwrap_or_default()).await?;
+    assert_eq!(contact.status, ContactStatus::Bounced);
+
+    app.travel(5.minutes());
+    assert_eq!(sending::tick().await?.sent, 1);
+    assert_eq!(Message::find_or_fail(retrying.id).await?.status, MessageStatus::Sent);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_auth_failure_pauses_the_mailbox_and_keeps_the_email(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(2, 50, 0).await?;
+    launched(&mut setup).await?;
+    mail_provider::fake::reply_with(
+        &setup.mailbox.email,
+        Err(ProviderError::new(ErrorKind::Auth, "Username and Password not accepted").with_code(535)),
+    );
+
+    let summary = sending::tick().await?;
+    assert_eq!(summary.sent, 0);
+    assert_eq!(
+        Mailbox::find_or_fail(setup.mailbox.id).await?.status,
+        MailboxStatus::Paused
+    );
+    assert!(
+        outbound(setup.campaign.id)
+            .await?
+            .iter()
+            .all(|message| message.status == MessageStatus::Scheduled)
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_missing_variable_without_fallback_holds_the_email(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(1, 50, 0).await?;
+    let mut step =
+        SequenceStep::first_where(SequenceStep::campaign_id.eq(setup.campaign.id) & SequenceStep::position.eq(1))
+            .await?
+            .expect("step");
+    update!(step {
+        body: "Hi {{first_name}}, how is {{trust}} doing?"
+    })
+    .await?;
+    launched(&mut setup).await?;
+
+    let summary = sending::tick().await?;
+    assert_eq!(summary.held, 1);
+    assert_eq!(summary.sent, 0);
+    let message = &outbound(setup.campaign.id).await?[0];
+    assert_eq!(message.status, MessageStatus::Held);
+    assert!(message.held_reason.as_deref().unwrap_or_default().contains("{{trust}}"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn emergency_stop_halts_every_campaign(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(1, 50, 0).await?;
+    launched(&mut setup).await?;
+    let admin = common::member(&setup.organization, Role::OrgAdmin).await?;
+
+    app.post("/sending-pause")
+        .acting_as(&setup.owner)
+        .await
+        .assert_forbidden();
+    app.post("/sending-pause")
+        .acting_as(&admin)
+        .from("/campaigns")
+        .await
+        .assert_redirect();
+    assert_eq!(sending::tick().await?.sent, 0);
+
+    app.delete("/sending-pause")
+        .acting_as(&admin)
+        .from("/campaigns")
+        .await
+        .assert_redirect();
+    assert_eq!(sending::tick().await?.sent, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_is_in_one_live_campaign_at_a_time(_app: Application) -> laravel::Result<()> {
+    let mut setup = setup(2, 50, 0).await?;
+    launched(&mut setup).await?;
+
+    let mut second = create!(Campaign {
+        organization_id: setup.organization.id,
+        name: "Second",
+        status: CampaignStatus::Draft,
+        timezone: "Europe/London",
+        working_days: "1,2,3,4,5",
+        window_start: "09:00",
+        window_end: "16:00",
+        daily_limit: 100,
+    })
+    .await?;
+    for list in setup.campaign.lists().get().await? {
+        second.lists().attach(&list).await?;
+    }
+
+    let audience = campaigns::audience(&second).await?;
+    assert_eq!(audience.ready.len(), 0);
+    assert_eq!(audience.in_other_campaign, 2);
+    assert_eq!(campaigns::enroll(&second).await?, 0);
+
+    Ok(())
+}

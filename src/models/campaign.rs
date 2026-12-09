@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Ability, Mailbox, User};
+use crate::models::{Ability, ContactList, Mailbox, Role, User};
 use crate::support::tenancy::{self, TenantOwned};
 
 #[model]
@@ -67,11 +67,17 @@ pub struct Campaign {
     pub paused_at: Option<Timestamp>,
     pub stopped_at: Option<Timestamp>,
     pub launched_at: Option<Timestamp>,
+    /// The intern who runs the campaign and checks it before launch.
+    pub owner_id: Option<u64>,
+    pub reviewed_by: Option<u64>,
+    pub reviewed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
     #[belongs_to_many]
     pub mailboxes: BelongsToMany<Mailbox>,
+    #[belongs_to_many]
+    pub lists: BelongsToMany<ContactList>,
 }
 
 impl Campaign {
@@ -121,6 +127,21 @@ impl CampaignPolicy {
 
     pub async fn delete(user: &User, campaign: &Campaign) -> laravel::Result<Access> {
         tenancy::access_to(user, campaign, Ability::CampaignCreate).await
+    }
+
+    /// The quality check before launch: the campaign's owner, or an organisation admin.
+    pub async fn review(user: &User, campaign: &Campaign) -> laravel::Result<Access> {
+        let access = tenancy::access_to(user, campaign, Ability::CampaignLaunch).await?;
+        if !access.allowed() {
+            return Ok(access);
+        }
+        let is_owner = campaign.owner_id == Some(user.id);
+        let is_admin = matches!(tenancy::role(user).await?, Some(Role::OrgAdmin | Role::SuperAdmin));
+        Ok(if is_owner || is_admin {
+            Access::allow()
+        } else {
+            Access::deny("Only the campaign's owner or an admin can review it.")
+        })
     }
 }
 
@@ -172,7 +193,8 @@ impl SequenceStep {
         let amount = i64::from(self.delay_amount.max(0));
         match self.delay_unit {
             DelayUnit::Hours => amount.hours(),
-            DelayUnit::Days => amount.days(),
+            // Timestamps only take fixed units, so a day is 24 hours.
+            DelayUnit::Days => (amount * 24).hours(),
         }
     }
 }

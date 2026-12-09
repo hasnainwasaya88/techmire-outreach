@@ -1,16 +1,26 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
-use laravel::http::middleware::{LimitUploads, Throttle};
+use laravel::http::middleware::{LimitUploads, PreventRequestForgery, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_logs, auth, contact_data_exports, contact_exports, contact_list_members, contact_lists,
-    contact_verifications, contacts, dashboard, domain_checks, domains, import_confirmations, imports,
-    mailbox_activation, mailbox_connection_tests, mailbox_test_emails, mailboxes, passwords, sections, settings,
-    suppression_exports, suppression_imports, suppressions, verification, verification_runs,
+    audit_logs, auth, campaign_enrollments, campaign_launches, campaign_reviews, campaign_steps, campaigns,
+    contact_data_exports, contact_exports, contact_list_members, contact_lists, contact_verifications, contacts,
+    dashboard, domain_checks, domains, import_confirmations, imports, mailbox_activation, mailbox_connection_tests,
+    mailbox_test_emails, mailboxes, passwords, sections, sending_pauses, settings, suppression_exports,
+    suppression_imports, suppressions, templates, unsubscribe, verification, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/", async || Redirect::to("/dashboard"));
+
+    // The unsubscribe link in every campaign email. Mail providers' one-click POST carries no CSRF token.
+    route
+        .get("/u/{token}", unsubscribe::show)
+        .middleware(Throttle::per_minute(30).bucket("unsubscribe"));
+    route
+        .post("/u/{token}", unsubscribe::store)
+        .middleware(Throttle::per_minute(30).bucket("unsubscribe"))
+        .without_middleware::<PreventRequestForgery>();
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
@@ -109,7 +119,27 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/mailboxes/{mailbox}/test-email", mailbox_test_emails::store)
                 .middleware(Throttle::per_minute(5).bucket("mailbox-test-emails"));
-            route.get("/campaigns", sections::campaigns);
+            route.get("/campaigns", campaigns::index);
+            route.post("/campaigns", campaigns::store);
+            route.get("/campaigns/{campaign}", campaigns::show);
+            route.put("/campaigns/{campaign}", campaigns::update);
+            route.delete("/campaigns/{campaign}", campaigns::destroy);
+            route.post("/campaigns/{campaign}/steps", campaign_steps::store);
+            route.put("/steps/{sequence_step}", campaign_steps::update);
+            route.delete("/steps/{sequence_step}", campaign_steps::destroy);
+            route.post("/campaigns/{campaign}/review", campaign_reviews::store);
+            route.delete("/campaigns/{campaign}/review", campaign_reviews::destroy);
+            route.post("/campaigns/{campaign}/launch", campaign_launches::store);
+            route.put("/campaigns/{campaign}/launch", campaign_launches::update);
+            route.delete("/campaigns/{campaign}/launch", campaign_launches::destroy);
+            route.put("/enrollments/{enrollment}", campaign_enrollments::update);
+            route.post("/sending-pause", sending_pauses::store);
+            route.delete("/sending-pause", sending_pauses::destroy);
+
+            route.get("/templates", templates::index);
+            route.post("/templates", templates::store);
+            route.put("/templates/{template}", templates::update);
+            route.delete("/templates/{template}", templates::destroy);
             route.get("/inbox", sections::inbox);
         });
 

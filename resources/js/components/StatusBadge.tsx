@@ -18,6 +18,16 @@ const tones: Record<string, string> = {
     bounced: 'bg-red-50 text-red-700 ring-red-200',
     do_not_contact: 'bg-red-50 text-red-700 ring-red-200',
     suppressed: 'bg-red-50 text-red-700 ring-red-200',
+    sent: 'bg-green-50 text-green-700 ring-green-200',
+    replied: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
+    scheduled: 'bg-slate-100 text-slate-600 ring-slate-200',
+    held: 'bg-amber-50 text-amber-700 ring-amber-200',
+    retrying: 'bg-amber-50 text-amber-700 ring-amber-200',
+    failed: 'bg-red-50 text-red-700 ring-red-200',
+    stopped: 'bg-red-50 text-red-700 ring-red-200',
+    removed: 'bg-slate-100 text-slate-600 ring-slate-200',
+    cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
+    draft: 'bg-slate-100 text-slate-600 ring-slate-200',
 };
 
 export default function StatusBadge({ status, label }: { status: string; label?: string }) {

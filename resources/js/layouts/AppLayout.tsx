@@ -11,6 +11,7 @@ const navigation = [
     { label: 'Lists', href: '/lists' },
     { label: 'Imports', href: '/imports' },
     { label: 'Campaigns', href: '/campaigns' },
+    { label: 'Templates', href: '/templates' },
     { label: 'Inbox', href: '/inbox' },
     { label: 'Suppression', href: '/suppression' },
     { label: 'Settings', href: '/settings' },
