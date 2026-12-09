@@ -2,6 +2,7 @@ pub mod audit_logs;
 pub mod auth;
 pub mod contact_data_exports;
 pub mod contact_exports;
+pub mod contact_list_members;
 pub mod contact_lists;
 pub mod contact_verifications;
 pub mod contacts;

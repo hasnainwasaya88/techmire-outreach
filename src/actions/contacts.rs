@@ -16,8 +16,14 @@ pub struct ContactFilters {
     pub q: String,
     pub status: Option<ContactStatus>,
     pub verification: Option<VerificationStatus>,
-    pub tag: Option<u64>,
-    pub list: Option<u64>,
+    /// A tag's id, or its name (so links like `?tag=hassan` work).
+    #[validate(max_length(100))]
+    pub tag: Option<String>,
+    /// A list's id, or its name.
+    #[validate(max_length(255))]
+    pub list: Option<String>,
+    /// Contacts created or updated by this import.
+    pub import: Option<u64>,
     #[default]
     #[validate(max_length(64))]
     pub country: String,
@@ -48,23 +54,32 @@ impl ContactFilters {
         if let Some(verification) = self.verification {
             conditions.push(Contact::verification_status.eq(verification));
         }
-        if let Some(tag) = self.tag {
+        if let Some(tag) = self.tag.as_deref().map(str::trim).filter(|tag| !tag.is_empty()) {
+            let tag_ids = db::table("tags")
+                .select(["id"])
+                .filter(col("organization_id").eq(organization_id) & id_or_name(tag));
             conditions.push(
                 Contact::id.is_in(
                     db::table("contact_tag")
                         .select(["contact_id"])
-                        .filter(col("tag_id").eq(tag)),
+                        .filter(col("tag_id").is_in(tag_ids)),
                 ),
             );
         }
-        if let Some(list) = self.list {
+        if let Some(list) = self.list.as_deref().map(str::trim).filter(|list| !list.is_empty()) {
+            let list_ids = db::table("contact_lists")
+                .select(["id"])
+                .filter(col("organization_id").eq(organization_id) & id_or_name(list));
             conditions.push(
                 Contact::id.is_in(
                     db::table("contact_contact_list")
                         .select(["contact_id"])
-                        .filter(col("contact_list_id").eq(list)),
+                        .filter(col("contact_list_id").is_in(list_ids)),
                 ),
             );
+        }
+        if let Some(import) = self.import {
+            conditions.push(Contact::import_id.eq(import));
         }
         if !self.country.trim().is_empty() {
             conditions.push(Contact::country.eq(self.country.trim()));
@@ -74,6 +89,13 @@ impl ContactFilters {
         }
 
         db::all(conditions)
+    }
+}
+
+fn id_or_name(value: &str) -> Condition {
+    match value.parse::<u64>() {
+        Ok(id) => col("id").eq(id),
+        Err(_) => col("name").eq(value.to_owned()),
     }
 }
 
@@ -182,6 +204,20 @@ pub async fn attach_tags(contact_ids: &[u64], tag_ids: &[u64]) -> laravel::Resul
     }
 
     Ok(())
+}
+
+/// The given ids that belong to the organization; anything else is dropped.
+pub async fn ids_in_organization(ids: &[u64], organization_id: u64) -> laravel::Result<Vec<u64>> {
+    let mut found = Vec::with_capacity(ids.len());
+    for chunk in ids.chunks(1_000) {
+        found.extend(
+            Contact::query()
+                .filter(Contact::in_organization(organization_id) & Contact::id.is_in(chunk.to_vec()))
+                .pluck(Contact::id)
+                .await?,
+        );
+    }
+    Ok(found)
 }
 
 pub async fn attach_to_list(contact_ids: &[u64], list_id: u64) -> laravel::Result<()> {

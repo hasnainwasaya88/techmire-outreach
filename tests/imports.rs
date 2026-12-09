@@ -347,3 +347,63 @@ async fn another_organizations_import_and_lists_are_not_found(app: Application) 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_new_list_named_on_upload_holds_the_imported_contacts(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let school = common::organization("Techmire").await?;
+    let user = common::member(&school, Role::OrgAdmin).await?;
+
+    app.post("/imports")
+        .acting_as(&user)
+        .attach(
+            "file",
+            Attachment::from_data(
+                b"Email,First Name\nhead@oak.sch.uk,Ann\nbursar@elm.sch.uk,Bea\n".to_vec(),
+                "leads.csv",
+            ),
+        )
+        .form([
+            ("source", "Hassan's research"),
+            ("lawful_basis", "legitimate_interest"),
+            ("subscriber_type", "corporate"),
+            ("duplicates", "skip"),
+            ("contact_list_id", ""),
+            ("new_list", "Hassan – Independent A-L"),
+            ("tags", "hassan"),
+        ])
+        .await
+        .assert_redirect();
+
+    let import = Import::query()
+        .order_by(Import::id.desc())
+        .first()
+        .await?
+        .expect("import");
+    let list = ContactList::find(import.contact_list_id.expect("list chosen"))
+        .await?
+        .expect("list");
+    assert_eq!(list.name, "Hassan – Independent A-L");
+    assert_eq!(list.organization_id, school.id);
+
+    app.put(format!("/imports/{}", import.id))
+        .acting_as(&user)
+        .json(json!({ "mapping": ["email", "first_name"] }))
+        .await
+        .assert_redirect();
+    app.post(format!("/imports/{}/confirmation", import.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect();
+
+    let contacts = Contact::query()
+        .filter(Contact::organization_id.eq(school.id))
+        .get()
+        .await?;
+    assert_eq!(contacts.len(), 2);
+    for contact in contacts {
+        assert_eq!(contact.lists().get().await?[0].id, list.id);
+    }
+
+    Ok(())
+}

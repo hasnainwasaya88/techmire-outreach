@@ -1,5 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import StatusBadge from '../../components/StatusBadge';
 import AppLayout from '../../layouts/AppLayout';
@@ -25,6 +25,12 @@ const outcomeLabels = {
 
 export default function Show({ import: item, headers, mapping, sample, preview, fields, list }: Props) {
     const form = useForm({ mapping });
+    const [listName, setListName] = useState('');
+
+    function saveList(event: FormEvent) {
+        event.preventDefault();
+        router.post('/lists', { name: listName, filters: { import: item.id } }, { preserveScroll: true });
+    }
     const errors = form.errors as Record<string, string>;
 
     function submit(event: FormEvent) {
@@ -68,10 +74,33 @@ export default function Show({ import: item, headers, mapping, sample, preview, 
                     ))}
                     <p className="col-span-full text-sm text-slate-600">
                         The uploaded file has been deleted.{' '}
-                        <Link href={`/contacts${list ? `?list=${list.id}` : ''}`} className="text-indigo-600">
+                        <Link
+                            href={list ? `/contacts?list=${list.id}` : `/contacts?import=${item.id}`}
+                            className="text-indigo-600"
+                        >
                             View contacts
                         </Link>
                     </p>
+                    {!list && item.created_count + item.updated_count > 0 && (
+                        <form onSubmit={saveList} className="col-span-full flex flex-wrap items-center gap-2 text-sm">
+                            <span className="text-slate-600">
+                                Put the {item.created_count + item.updated_count} added and updated contacts in a new
+                                list:
+                            </span>
+                            <input
+                                value={listName}
+                                onChange={(event) => setListName(event.target.value)}
+                                placeholder="List name"
+                                className="rounded-md border border-slate-300 px-3 py-1.5"
+                            />
+                            <button
+                                disabled={!listName.trim()}
+                                className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+                            >
+                                Create list
+                            </button>
+                        </form>
+                    )}
                 </section>
             ) : (
                 <>

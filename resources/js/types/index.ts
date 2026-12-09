@@ -98,8 +98,9 @@ export interface ContactFilters {
     q: string;
     status: ContactStatus | null;
     verification: VerificationStatus | null;
-    tag: number | null;
-    list: number | null;
+    tag: string | null;
+    list: string | null;
+    import: number | null;
     country: string;
     industry: string;
     page: number;

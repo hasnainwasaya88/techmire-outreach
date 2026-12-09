@@ -20,6 +20,9 @@ pub struct NewList {
     description: Option<String>,
     /// Fill the list with the contacts matching these filters (a saved segment).
     filters: Option<ContactFilters>,
+    /// Or with these contacts, ticked on the contacts page.
+    #[validate(max_items(10000))]
+    contact_ids: Option<Vec<u64>>,
 }
 
 #[derive(Serialize)]
@@ -67,15 +70,18 @@ pub async fn store(Authenticated(user): Authenticated<User>, form: ValidRequest<
         Err(error) => return Err(error),
     };
 
-    let mut added = 0;
-    if let Some(filters) = &form.filters {
-        let ids = Contact::query()
-            .filter(filters.condition(organization_id))
-            .pluck(Contact::id)
-            .await?;
-        added = ids.len();
-        contacts::attach_to_list(&ids, list.id).await?;
-    }
+    let ids = match (&form.contact_ids, &form.filters) {
+        (Some(ids), _) => contacts::ids_in_organization(ids, organization_id).await?,
+        (None, Some(filters)) => {
+            Contact::query()
+                .filter(filters.condition(organization_id))
+                .pluck(Contact::id)
+                .await?
+        }
+        (None, None) => Vec::new(),
+    };
+    let added = ids.len();
+    contacts::attach_to_list(&ids, list.id).await?;
 
     audit::record(
         form.request(),
@@ -85,7 +91,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, form: ValidRequest<
     )
     .await?;
 
-    let message = if form.filters.is_some() {
+    let message = if form.filters.is_some() || form.contact_ids.is_some() {
         format!("List \"{}\" created with {added} contacts.", list.name)
     } else {
         format!("List \"{}\" created.", list.name)
