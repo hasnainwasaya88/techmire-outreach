@@ -1,4 +1,6 @@
 use hickory_resolver::TokioResolver;
+use hickory_resolver::config::{CLOUDFLARE, GOOGLE, ResolverConfig};
+use hickory_resolver::net::runtime::TokioRuntimeProvider;
 use hickory_resolver::proto::rr::{RData, RecordType};
 use serde::Serialize;
 
@@ -308,10 +310,16 @@ fn tag_value<'a>(record: &'a str, tag: &str) -> Option<&'a str> {
 }
 
 pub async fn lookup(domain: &str, selector: &str) -> laravel::Result<Snapshot> {
-    let resolver = TokioResolver::builder_tokio()
-        .map_err(|error| laravel::Error::msg(format!("DNS resolver unavailable: {error}")))?
-        .build()
-        .map_err(|error| laravel::Error::msg(format!("DNS resolver unavailable: {error}")))?;
+    // Ask public resolvers, as receiving mail servers do: an ISP's resolver can keep serving
+    // records for hours after they change.
+    let mut servers = ResolverConfig::udp_and_tcp(&GOOGLE).into_parts().2;
+    servers.extend(ResolverConfig::udp_and_tcp(&CLOUDFLARE).into_parts().2);
+    let resolver = TokioResolver::builder_with_config(
+        ResolverConfig::from_name_servers(servers),
+        TokioRuntimeProvider::default(),
+    )
+    .build()
+    .map_err(|error| laravel::Error::msg(format!("DNS resolver unavailable: {error}")))?;
 
     let fqdn = |name: String| format!("{}.", name.trim_end_matches('.'));
 
