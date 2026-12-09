@@ -40,7 +40,11 @@ while ($true) {
     }
 
     if ((-not $appProcess -or $appProcess.HasExited) -and -not (Test-Port $Port)) {
-        Write-Log "starting app"
+        $app = @("target\release", "target-test\debug") |
+            ForEach-Object { Join-Path $root "$_\techmire-outreach.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+        Write-Log "starting app $app"
         $appProcess = Start-Process $app -ArgumentList "serve" -WorkingDirectory $root -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput (Join-Path $logs "app.out.log") -RedirectStandardError (Join-Path $logs "app.err.log")
     }
