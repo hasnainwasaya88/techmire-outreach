@@ -1,4 +1,5 @@
 mod audit_log;
+mod campaign;
 mod contact;
 mod domain;
 mod import;
@@ -10,6 +11,10 @@ mod suppression;
 mod user;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
+pub use campaign::{
+    Campaign, CampaignPolicy, CampaignStatus, DelayUnit, Direction, Enrollment, EnrollmentStatus, Message, MessageStatus,
+    SequenceStep, Template, TemplatePolicy,
+};
 pub use contact::{
     Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus,
     LawfulBasis, SubscriberType, Tag, VerificationStatus,

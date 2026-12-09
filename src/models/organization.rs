@@ -9,6 +9,13 @@ pub struct Organization {
     /// Contacts with no activity for this many months are deleted by the retention job.
     #[default]
     pub retention_months: i32,
+    /// Shown in every email's footer with the postal address (PECR / UK GDPR sender identity).
+    pub sender_name: Option<String>,
+    pub postal_address: Option<String>,
+    #[default]
+    pub daily_send_limit: i32,
+    /// Set by the emergency stop: nothing is sent for the organization until it's cleared.
+    pub sending_paused_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

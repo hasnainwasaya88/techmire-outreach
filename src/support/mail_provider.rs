@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use async_imap::Client as ImapClient;
 use lettre::message::Mailbox as Address;
-use lettre::message::header::ContentType;
+use lettre::message::header::{ContentType, HeaderName, HeaderValue};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -32,6 +32,8 @@ pub enum ErrorKind {
 pub struct ProviderError {
     pub kind: ErrorKind,
     pub message: String,
+    /// The SMTP reply code, when the server gave one.
+    pub code: Option<u16>,
 }
 
 impl ProviderError {
@@ -39,6 +41,20 @@ impl ProviderError {
         Self {
             kind,
             message: message.into(),
+            code: None,
+        }
+    }
+
+    pub fn with_code(mut self, code: u16) -> Self {
+        self.code = Some(code);
+        self
+    }
+
+    /// A 4xx reply or a dropped connection: worth trying again later.
+    pub fn is_temporary(&self) -> bool {
+        match self.code {
+            Some(code) => (400..500).contains(&code),
+            None => matches!(self.kind, ErrorKind::Connection | ErrorKind::Tls),
         }
     }
 
@@ -53,10 +69,17 @@ impl fmt::Display for ProviderError {
     }
 }
 
+#[derive(Clone, Debug, Default)]
 pub struct OutgoingEmail {
     pub to: String,
     pub subject: String,
     pub text: String,
+    /// Without angle brackets, e.g. `abc123@techmiresolutions.co.uk`.
+    pub message_id: Option<String>,
+    pub in_reply_to: Option<String>,
+    pub references: Option<String>,
+    /// The one-click unsubscribe URL (RFC 8058), sent as `List-Unsubscribe`.
+    pub unsubscribe_url: Option<String>,
 }
 
 /// A way of sending from, and reading, a mailbox. App-password SMTP/IMAP is the first;
@@ -65,7 +88,8 @@ pub struct OutgoingEmail {
 pub trait MailProvider {
     async fn test_smtp(&self) -> Result<(), ProviderError>;
     async fn test_imap(&self) -> Result<(), ProviderError>;
-    async fn send(&self, email: &OutgoingEmail) -> Result<(), ProviderError>;
+    /// Returns the server's final reply, e.g. `250 2.0.0 OK ...`.
+    async fn send(&self, email: &OutgoingEmail) -> Result<String, ProviderError>;
 }
 
 /// SMTP reply codes that mean the credentials were refused (RFC 4954 §6, plus Gmail's 534
@@ -198,6 +222,25 @@ impl SmtpImap {
         if let Some(reply_to) = &self.reply_to {
             builder = builder.reply_to(reply_to.clone());
         }
+        if let Some(id) = &email.message_id {
+            builder = builder.message_id(Some(format!("<{id}>")));
+        }
+        if let Some(id) = &email.in_reply_to {
+            builder = builder.in_reply_to(format!("<{id}>"));
+        }
+        if let Some(references) = &email.references {
+            builder = builder.references(
+                references.split_whitespace().map(|id| format!("<{}>", id.trim_matches(['<', '>']))).collect::<Vec<_>>().join(" "),
+            );
+        }
+        if let Some(url) = &email.unsubscribe_url {
+            builder = builder
+                .raw_header(HeaderValue::new(HeaderName::new_from_ascii_str("List-Unsubscribe"), format!("<{url}>")))
+                .raw_header(HeaderValue::new(
+                    HeaderName::new_from_ascii_str("List-Unsubscribe-Post"),
+                    "List-Unsubscribe=One-Click".to_owned(),
+                ));
+        }
 
         let body = match &self.signature {
             Some(signature) => format!("{}\n\n-- \n{}", email.text, signature),
@@ -265,10 +308,11 @@ impl MailProvider for SmtpImap {
             .map_err(|_| ProviderError::new(ErrorKind::Connection, "The IMAP server stopped responding."))?
     }
 
-    async fn send(&self, email: &OutgoingEmail) -> Result<(), ProviderError> {
+    async fn send(&self, email: &OutgoingEmail) -> Result<String, ProviderError> {
         let message = self.message(email)?;
+        let response = self.transport()?.send(message).await.map_err(smtp_error)?;
 
-        self.transport()?.send(message).await.map(|_| ()).map_err(smtp_error)
+        Ok(format!("{} {}", response.code(), response.message().collect::<Vec<_>>().join(" ")))
     }
 }
 
@@ -283,7 +327,11 @@ fn smtp_error(error: lettre::transport::smtp::Error) -> ProviderError {
         ErrorKind::Connection
     };
 
-    ProviderError::new(kind, format!("SMTP: {error}"))
+    let provider_error = ProviderError::new(kind, format!("SMTP: {error}"));
+    match error.status() {
+        Some(code) => provider_error.with_code(u16::from(code)),
+        None => provider_error,
+    }
 }
 
 fn imap_error(error: async_imap::error::Error, during_login: bool) -> ProviderError {
@@ -353,4 +401,57 @@ where
     let _ = session.logout().await;
 
     Ok(())
+}
+
+/// Sends through the mailbox's provider, or through the fake outbox when a test installed one.
+pub async fn send_from(mailbox: &Mailbox, email: &OutgoingEmail) -> Result<String, ProviderError> {
+    if let Some(result) = fake::take(&mailbox.email, email) {
+        return result;
+    }
+
+    SmtpImap::for_mailbox(mailbox)?.send(email).await
+}
+
+/// A stand-in SMTP server for tests, keyed by the sending address so parallel tests don't mix.
+pub mod fake {
+    use std::collections::{HashMap, VecDeque};
+    use std::sync::{LazyLock, Mutex};
+
+    use super::{OutgoingEmail, ProviderError};
+
+    #[derive(Default)]
+    struct Outbox {
+        sent: Vec<OutgoingEmail>,
+        replies: VecDeque<Result<String, ProviderError>>,
+    }
+
+    static OUTBOXES: LazyLock<Mutex<HashMap<String, Outbox>>> = LazyLock::new(Default::default);
+
+    fn outboxes() -> std::sync::MutexGuard<'static, HashMap<String, Outbox>> {
+        OUTBOXES.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Accept everything this address sends from now on, recording it.
+    pub fn install(sender: &str) {
+        outboxes().insert(sender.to_lowercase(), Outbox::default());
+    }
+
+    /// Queue the reply for this address's next send (otherwise it's accepted).
+    pub fn reply_with(sender: &str, reply: Result<String, ProviderError>) {
+        outboxes().entry(sender.to_lowercase()).or_default().replies.push_back(reply);
+    }
+
+    pub fn sent(sender: &str) -> Vec<OutgoingEmail> {
+        outboxes().get(&sender.to_lowercase()).map(|outbox| outbox.sent.clone()).unwrap_or_default()
+    }
+
+    pub(super) fn take(sender: &str, email: &OutgoingEmail) -> Option<Result<String, ProviderError>> {
+        let mut outboxes = outboxes();
+        let outbox = outboxes.get_mut(&sender.to_lowercase())?;
+        let reply = outbox.replies.pop_front().unwrap_or_else(|| Ok("250 2.0.0 OK (fake)".to_owned()));
+        if reply.is_ok() {
+            outbox.sent.push(email.clone());
+        }
+        Some(reply)
+    }
 }
