@@ -1,5 +1,6 @@
 pub mod audit_logs;
 pub mod auth;
+pub mod campaign_auto_launches;
 pub mod campaign_enrollments;
 pub mod campaign_launches;
 pub mod campaign_reviews;

@@ -420,6 +420,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, campaign: Campaign) 
                 "launch": user.can(CampaignPolicy::launch, &campaign).await?,
                 "review": user.can(CampaignPolicy::review, &campaign).await?,
                 "delete": user.can(CampaignPolicy::delete, &campaign).await?,
+                "auto_launch": user.can(OrganizationSettingsPolicy::update, ()).await?,
             }),
         },
     ))

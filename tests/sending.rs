@@ -603,3 +603,56 @@ async fn working_day_delays_skip_days_the_campaign_does_not_send(app: Applicatio
     assert_eq!(due, "2026-12-15T10:00:00Z".parse::<Timestamp>().expect("time"));
     Ok(())
 }
+
+#[laravel::test]
+async fn a_campaign_set_to_launch_when_reviewed_goes_live_on_review(app: Application) -> laravel::Result<()> {
+    let setup = setup(2, 50, 0).await?;
+    let admin = common::member(&setup.organization, Role::OrgAdmin).await?;
+    let url = format!("/campaigns/{}", setup.campaign.id);
+
+    // Only an admin can give the standing go-ahead.
+    app.post(format!("{url}/auto-launch"))
+        .acting_as(&setup.owner)
+        .await
+        .assert_forbidden();
+    app.post(format!("{url}/auto-launch"))
+        .acting_as(&admin)
+        .from(&url)
+        .await
+        .assert_redirect();
+    let campaign = Campaign::find_or_fail(setup.campaign.id).await?;
+    assert!(campaign.launch_when_reviewed);
+    assert_eq!(campaign.status, CampaignStatus::Draft);
+
+    app.post(format!("{url}/review"))
+        .acting_as(&setup.owner)
+        .from(&url)
+        .await
+        .assert_redirect();
+    let campaign = Campaign::find_or_fail(setup.campaign.id).await?;
+    assert_eq!(campaign.status, CampaignStatus::Active);
+    assert_eq!(
+        Enrollment::query()
+            .filter(Enrollment::campaign_id.eq(campaign.id))
+            .count()
+            .await?,
+        2
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn without_the_flag_reviewing_does_not_launch(app: Application) -> laravel::Result<()> {
+    let setup = setup(1, 50, 0).await?;
+    let url = format!("/campaigns/{}", setup.campaign.id);
+    app.post(format!("{url}/review"))
+        .acting_as(&setup.owner)
+        .from(&url)
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Campaign::find_or_fail(setup.campaign.id).await?.status,
+        CampaignStatus::Draft
+    );
+    Ok(())
+}

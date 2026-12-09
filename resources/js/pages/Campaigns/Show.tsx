@@ -19,6 +19,7 @@ interface Campaign {
     daily_limit: number;
     stop_on_reply: boolean;
     reviewed_at: string | null;
+    launch_when_reviewed: boolean;
     paused_reason: string | null;
 }
 
@@ -84,7 +85,7 @@ interface Props {
         next_send_at: string | null;
         ended_reason: string | null;
     }[];
-    can: { update: boolean; launch: boolean; review: boolean; delete: boolean };
+    can: { update: boolean; launch: boolean; review: boolean; delete: boolean; auto_launch: boolean };
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -116,6 +117,11 @@ export default function Show(props: Props) {
                 ) : (
                     <span className="text-sm text-amber-700">Not reviewed yet</span>
                 )}
+                {campaign.launch_when_reviewed && campaign.status === 'draft' && (
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">
+                        Launches when reviewed
+                    </span>
+                )}
                 {campaign.paused_reason && campaign.status === 'paused' && (
                     <span className="text-sm text-slate-500">{campaign.paused_reason}</span>
                 )}
@@ -133,7 +139,9 @@ export default function Show(props: Props) {
                                 className={`${button} bg-white text-indigo-700 ring-1 ring-indigo-300`}
                                 onClick={() =>
                                     confirmThen(
-                                        'Have you read every email in the preview, checked the lists and mailbox, and are happy for it to send?',
+                                        campaign.launch_when_reviewed && campaign.status === 'draft'
+                                            ? 'Have you read every email in the preview, checked the lists and mailbox, and are happy for it to send? Marking it reviewed launches it straight away.'
+                                            : 'Have you read every email in the preview, checked the lists and mailbox, and are happy for it to send?',
                                         () => router.post(`/campaigns/${campaign.id}/review`),
                                     )
                                 }
@@ -141,6 +149,18 @@ export default function Show(props: Props) {
                                 Mark as reviewed
                             </button>
                         ))}
+                    {can.auto_launch && campaign.status === 'draft' && (
+                        <button
+                            className={`${button} bg-white ring-1 ring-slate-300`}
+                            onClick={() =>
+                                campaign.launch_when_reviewed
+                                    ? router.delete(`/campaigns/${campaign.id}/auto-launch`)
+                                    : router.post(`/campaigns/${campaign.id}/auto-launch`)
+                            }
+                        >
+                            {campaign.launch_when_reviewed ? "Don't launch on review" : 'Launch when reviewed'}
+                        </button>
+                    )}
                     {can.launch && (campaign.status === 'draft' || campaign.status === 'paused') && (
                         <button
                             disabled={!ready}

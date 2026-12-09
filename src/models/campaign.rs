@@ -85,6 +85,9 @@ pub struct Campaign {
     pub owner_id: Option<u64>,
     pub reviewed_by: Option<u64>,
     pub reviewed_at: Option<Timestamp>,
+    /// Set by an admin: marking it reviewed launches it, if every other check passes.
+    #[default]
+    pub launch_when_reviewed: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
