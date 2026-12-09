@@ -7,8 +7,8 @@ fn database(env: &Env) -> Database {
 
     database
         .add_connection(
-            "postgres",
-            ConnectionConfig::new("postgres://postgres@127.0.0.1/laravel"),
+            "mariadb",
+            ConnectionConfig::new("mariadb://root@127.0.0.1/techmire_outreach"),
         )
         .apply_env(env);
 
