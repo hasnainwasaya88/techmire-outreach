@@ -1,3 +1,4 @@
+mod check_inbox;
 mod inspire;
 
 use laravel::schedule::{self, Schedule};
