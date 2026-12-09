@@ -117,9 +117,7 @@ pub struct Verifier {
 
 impl Verifier {
     pub fn new() -> Self {
-        let resolver = TokioResolver::builder_tokio()
-            .ok()
-            .and_then(|builder| builder.build().ok());
+        let resolver = crate::support::dns::public_resolver().ok();
 
         Self {
             resolver,

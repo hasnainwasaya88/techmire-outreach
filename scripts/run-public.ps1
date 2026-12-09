@@ -1,6 +1,8 @@
-﻿# Keeps Techmire Outreach reachable from the internet through ngrok:
-# the database, the app (release build) and the ngrok tunnel, restarting any of them that stops.
-# Started at logon by the shortcut that install-autostart.ps1 creates; safe to run by hand too.
+﻿# Keeps Techmire Outreach reachable from the internet through ngrok. Watches each piece on its
+# own and restarts whichever stops: the database, the web app, the queue worker (background
+# jobs such as email verification), the scheduler and the ngrok tunnel.
+# The app runs from a copy in runtime\ so `cargo build` never touches the running program;
+# scripts\deploy.ps1 swaps a new build in with a few seconds' downtime.
 param(
     [string]$Domain = "exert-hardwood-finite.ngrok-free.dev",
     [int]$Port = 8000
@@ -9,12 +11,10 @@ param(
 $ErrorActionPreference = "Continue"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $logs = Join-Path $root "storage\logs"
-New-Item -ItemType Directory -Force $logs | Out-Null
-$app = @("target\release", "target-test\debug") |
-    ForEach-Object { Join-Path $root "$_\techmire-outreach.exe" } |
-    Where-Object { Test-Path $_ } |
-    Select-Object -First 1
+$runtime = Join-Path $root "runtime"
+$app = Join-Path $runtime "techmire-outreach.exe"
 $ngrok = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ngrok.exe"
+New-Item -ItemType Directory -Force $logs, $runtime | Out-Null
 
 # One supervisor at a time.
 $mutex = New-Object System.Threading.Mutex($false, "Global\TechmireOutreachPublic")
@@ -29,8 +29,20 @@ function Test-Port($port) {
     try { $client.Connect("127.0.0.1", $port); $true } catch { $false } finally { $client.Dispose() }
 }
 
-$appProcess = $null
+function Test-Running($process) {
+    $process -and -not $process.HasExited
+}
+
+function Start-Piece($name, $file, $arguments) {
+    Write-Log "starting $name"
+    Start-Process $file -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
+}
+
+$web = $null
+$worker = $null
 $tunnel = $null
+$lastSchedule = [datetime]::MinValue
 
 while ($true) {
     if (-not (Test-Port 3307)) {
@@ -39,21 +51,29 @@ while ($true) {
         Start-Sleep 5
     }
 
-    if ((-not $appProcess -or $appProcess.HasExited) -and -not (Test-Port $Port)) {
-        $app = @("target\release", "target-test\debug") |
-            ForEach-Object { Join-Path $root "$_\techmire-outreach.exe" } |
-            Where-Object { Test-Path $_ } |
-            Select-Object -First 1
-        Write-Log "starting app $app"
-        $appProcess = Start-Process $app -ArgumentList "serve" -WorkingDirectory $root -WindowStyle Hidden -PassThru `
-            -RedirectStandardOutput (Join-Path $logs "app.out.log") -RedirectStandardError (Join-Path $logs "app.err.log")
+    if (-not (Test-Path $app)) {
+        $built = Join-Path $root "target\release\techmire-outreach.exe"
+        if (Test-Path $built) { Copy-Item $built $app }
     }
 
-    if (-not $tunnel -or $tunnel.HasExited) {
+    if (Test-Path $app) {
+        if (-not (Test-Running $web) -and -not (Test-Port $Port)) {
+            $web = Start-Piece "app" $app @("serve")
+        }
+        if (-not (Test-Running $worker)) {
+            $worker = Start-Piece "worker" $app @("queue:work")
+        }
+        if ((Get-Date) - $lastSchedule -ge [timespan]::FromMinutes(1)) {
+            $lastSchedule = Get-Date
+            Start-Process $app -ArgumentList "schedule:run" -WorkingDirectory $root -WindowStyle Hidden | Out-Null
+        }
+    }
+
+    if (-not (Test-Running $tunnel)) {
         Write-Log "starting ngrok tunnel https://$Domain"
         $tunnel = Start-Process $ngrok -ArgumentList "http", "--url=https://$Domain", "$Port", "--log", "stdout" `
             -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs "ngrok.log")
     }
 
-    Start-Sleep 15
+    Start-Sleep 3
 }

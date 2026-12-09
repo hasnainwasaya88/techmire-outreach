@@ -309,17 +309,22 @@ fn tag_value<'a>(record: &'a str, tag: &str) -> Option<&'a str> {
     })
 }
 
-pub async fn lookup(domain: &str, selector: &str) -> laravel::Result<Snapshot> {
-    // Ask public resolvers, as receiving mail servers do: an ISP's resolver can keep serving
-    // records for hours after they change.
+/// Google's and Cloudflare's resolvers, as receiving mail servers see the world: an ISP's
+/// resolver can keep serving records for hours after they change.
+pub fn public_resolver() -> laravel::Result<TokioResolver> {
     let mut servers = ResolverConfig::udp_and_tcp(&GOOGLE).into_parts().2;
     servers.extend(ResolverConfig::udp_and_tcp(&CLOUDFLARE).into_parts().2);
-    let resolver = TokioResolver::builder_with_config(
+
+    TokioResolver::builder_with_config(
         ResolverConfig::from_name_servers(servers),
         TokioRuntimeProvider::default(),
     )
     .build()
-    .map_err(|error| laravel::Error::msg(format!("DNS resolver unavailable: {error}")))?;
+    .map_err(|error| laravel::Error::msg(format!("DNS resolver unavailable: {error}")))
+}
+
+pub async fn lookup(domain: &str, selector: &str) -> laravel::Result<Snapshot> {
+    let resolver = public_resolver()?;
 
     let fqdn = |name: String| format!("{}.", name.trim_end_matches('.'));
 

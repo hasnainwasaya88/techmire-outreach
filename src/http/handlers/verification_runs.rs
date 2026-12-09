@@ -1,16 +1,17 @@
 use laravel::prelude::*;
+use laravel::queue;
 use serde_json::json;
 
 use crate::actions::audit::{self, Entry};
 use crate::actions::contacts::ContactFilters;
-use crate::http::handlers::contact_verifications;
+use crate::jobs::VerifyContacts;
 use crate::models::{Contact, ContactPolicy, User, VerificationStatus};
 use crate::support::tenancy;
-use crate::support::verification::Verifier;
 
-const BATCH: u64 = 500;
+const MAX_PER_RUN: u64 = 10_000;
+const BATCH: usize = 100;
 
-/// Checks the unverified contacts matching the page's filters, up to one batch at a time.
+/// Queues checks for the unverified contacts matching the page's filters; a worker does them.
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<ContactFilters>,
@@ -19,42 +20,38 @@ pub async fn store(
     user.authorize(ContactPolicy::create, ()).await?;
     let organization_id = tenancy::organization_id(&user)?;
 
-    let pending = Contact::query()
+    let ids = Contact::query()
         .filter(filters.condition(organization_id) & Contact::verification_status.eq(VerificationStatus::Unverified))
         .order_by(Contact::id.asc())
-        .limit(BATCH)
-        .get()
+        .limit(MAX_PER_RUN)
+        .pluck(Contact::id)
         .await?;
 
-    let mut verifier = Verifier::new();
-    let mut counts = [0usize; 3];
-
-    for mut contact in pending {
-        let outcome = verifier.verify(&contact.email).await;
-        counts[match outcome.status {
-            VerificationStatus::Valid => 0,
-            VerificationStatus::Risky => 1,
-            _ => 2,
-        }] += 1;
-        contact_verifications::apply(&mut contact, outcome, Some(user.id)).await?;
+    if ids.is_empty() {
+        return Ok(Redirect::back().with("status", "No unverified contacts to check."));
     }
 
-    let [valid, risky, invalid] = counts;
-    let checked = valid + risky + invalid;
+    let jobs: Vec<_> = ids
+        .chunks(BATCH)
+        .map(|chunk| VerifyContacts {
+            organization_id,
+            user_id: Some(user.id),
+            contact_ids: chunk.to_vec(),
+        })
+        .collect();
+    queue::bulk(jobs).await?;
 
     audit::record(
         &request,
-        Entry::new("contacts.verified", &user).changes(json!({ "valid": valid, "risky": risky, "invalid": invalid })),
+        Entry::new("contacts.verification_started", &user).changes(json!({ "contacts": ids.len() })),
     )
     .await?;
 
-    let message = if checked == 0 {
-        "No unverified contacts to check.".to_owned()
-    } else {
+    Ok(Redirect::back().with(
+        "status",
         format!(
-            "Checked {checked} addresses: {valid} valid, {risky} risky, {invalid} invalid. Invalid ones are left out of campaigns."
-        )
-    };
-
-    Ok(Redirect::back().with("status", message))
+            "Checking {} addresses in the background. Refresh in a minute or two to see the results in the Email check column; invalid ones are left out of campaigns.",
+            ids.len()
+        ),
+    ))
 }
