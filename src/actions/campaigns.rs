@@ -167,14 +167,6 @@ pub async fn checklist(campaign: &Campaign) -> laravel::Result<Vec<Check>> {
             "Pick at least one day, and a start time before the end time.".to_owned(),
         ),
         Check::new(
-            "The organisation's postal address is set (for the footer)",
-            organization
-                .postal_address
-                .as_deref()
-                .is_some_and(|address| !address.trim().is_empty()),
-            "Add it under Settings.".to_owned(),
-        ),
-        Check::new(
             "Sending isn't stopped for the organisation",
             organization.sending_paused_at.is_none(),
             "An admin used Emergency stop.".to_owned(),

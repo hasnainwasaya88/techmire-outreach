@@ -24,6 +24,7 @@ pub mod mailbox_activation;
 pub mod mailbox_connection_tests;
 pub mod mailbox_test_emails;
 pub mod mailboxes;
+pub mod member_access_emails;
 pub mod passwords;
 pub mod sending_pauses;
 pub mod settings;

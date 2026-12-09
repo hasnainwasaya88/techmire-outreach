@@ -160,7 +160,7 @@ pub fn values_for(contact: &Contact, mailbox: &Mailbox, organization: &Organizat
         .from_name
         .as_deref()
         .or(organization.sender_name.as_deref())
-        .unwrap_or("Techmire Solutions");
+        .unwrap_or(&organization.name);
     put("sender_name", Some(sender));
     put("sender_first_name", sender.split_whitespace().next());
     put("sender_email", Some(&mailbox.email));

@@ -8,6 +8,16 @@ use serde::{Deserialize, Serialize};
 use crate::models::{Ability, ContactList, Mailbox, Role, User};
 use crate::support::tenancy::{self, TenantOwned};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum TemplateCategory {
+    #[default]
+    FirstEmail,
+    FollowUp,
+    /// Saved answers to paste into inbox replies.
+    Reply,
+}
+
 #[model]
 pub struct Template {
     pub id: u64,
@@ -15,6 +25,10 @@ pub struct Template {
     pub name: String,
     pub subject: String,
     pub body: String,
+    #[default]
+    pub category: TemplateCategory,
+    /// Guidance for whoever uses the template, never sent.
+    pub notes: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

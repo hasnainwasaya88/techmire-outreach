@@ -49,7 +49,7 @@ interface Props {
     members: { id: number; name: string; email: string }[];
     steps: Step[];
     variables: string[];
-    templates: { id: number; name: string }[];
+    templates: { id: number; name: string; category: string }[];
     checklist: Check[];
     audience: { ready: number; in_lists: number; suppressed_or_invalid: number; in_other_campaign: number };
     reviewer: string | null;
@@ -422,7 +422,7 @@ function Sequence({ campaign, steps, variables, templates, editable }: Props & {
                 <p className="text-xs text-slate-500">
                     Variables: {variables.map((name) => `{{${name}}}`).join(' ')}. Add a fallback with{' '}
                     <code>{'{{first_name|there}}'}</code>. Without one, a contact missing that field is held for review.
-                    Every email gets the Techmire footer, postal address and an unsubscribe link automatically.
+                    Every email gets the company name and an unsubscribe link in its footer automatically.
                 </p>
             </div>
             <div className="space-y-6">
@@ -434,11 +434,13 @@ function Sequence({ campaign, steps, variables, templates, editable }: Props & {
                 <div className="mt-4 flex items-center gap-2">
                     <select className={input} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
                         <option value="">Blank email</option>
-                        {templates.map((template) => (
-                            <option key={template.id} value={template.id}>
-                                From template: {template.name}
-                            </option>
-                        ))}
+                        {templates
+                            .filter((template) => template.category !== 'reply')
+                            .map((template) => (
+                                <option key={template.id} value={template.id}>
+                                    From template: {template.name}
+                                </option>
+                            ))}
                     </select>
                     <button
                         className={`${button} bg-white text-indigo-700 ring-1 ring-indigo-300`}

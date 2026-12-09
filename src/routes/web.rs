@@ -7,8 +7,8 @@ use crate::http::handlers::{
     contact_data_exports, contact_exports, contact_list_members, contact_lists, contact_verifications, contacts,
     conversation_replies, conversations, dashboard, domain_checks, domains, import_confirmations, imports,
     inbox_message_categories, inbox_syncs, mailbox_activation, mailbox_connection_tests, mailbox_test_emails,
-    mailboxes, passwords, sending_pauses, settings, suppression_exports, suppression_imports, suppressions, templates,
-    unsubscribe, verification, verification_runs,
+    mailboxes, member_access_emails, passwords, sending_pauses, settings, suppression_exports, suppression_imports,
+    suppressions, templates, unsubscribe, verification, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
@@ -92,6 +92,9 @@ pub fn routes(route: &mut Router) {
             route.delete("/suppression/{suppression}", suppressions::destroy);
 
             route.get("/settings", settings::show);
+            route
+                .post("/members/{user}/access-email", member_access_emails::store)
+                .middleware(Throttle::per_minute(10).bucket("member-access-emails"));
             route.put("/settings", settings::update);
 
             route.get("/audit-logs", audit_logs::index);

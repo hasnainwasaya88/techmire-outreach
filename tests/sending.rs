@@ -27,7 +27,7 @@ struct Setup {
 async fn setup(contacts: usize, daily_limit: i32, gap_seconds: i32) -> laravel::Result<Setup> {
     let mut organization = common::organization("Techmire").await?;
     update!(organization {
-        postal_address: Some("1 High Street, Leeds LS1 1AA".to_owned())
+        sender_name: Some("Techmire Solutions".to_owned()),
     })
     .await?;
     let owner = common::member(&organization, Role::CampaignManager).await?;
@@ -221,7 +221,8 @@ async fn each_step_is_sent_once_with_footer_and_unsubscribe_link(app: Applicatio
     let email = &sent[0];
     assert!(email.subject.starts_with("Quick question, Head"));
     assert!(email.text.contains("Hello from Hassan Abbas."));
-    assert!(email.text.contains("Techmire Solutions · 1 High Street, Leeds LS1 1AA"));
+    // No postal address set: the footer is the company name, then the unsubscribe line.
+    assert!(email.text.contains("\n--\nTechmire Solutions\nNot the right person"));
     assert!(email.text.contains("/u/"));
     assert!(
         email
@@ -541,6 +542,37 @@ async fn a_contact_is_in_one_live_campaign_at_a_time(_app: Application) -> larav
     assert_eq!(audience.ready.len(), 0);
     assert_eq!(audience.in_other_campaign, 2);
     assert_eq!(campaigns::enroll(&second).await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_set_the_footer_address_in_settings(app: Application) -> laravel::Result<()> {
+    let organization = common::organization("Techmire").await?;
+    let admin = common::member(&organization, Role::OrgAdmin).await?;
+    let manager = common::member(&organization, Role::CampaignManager).await?;
+    let form = serde_json::json!({
+        "retention_months": 24,
+        "sender_name": "Techmire Solutions",
+        "postal_address": "1 High Street, Leeds",
+        "daily_send_limit": 300,
+    });
+
+    app.put("/settings")
+        .acting_as(&manager)
+        .json(form.clone())
+        .await
+        .assert_forbidden();
+    app.put("/settings")
+        .acting_as(&admin)
+        .json(form)
+        .await
+        .assert_redirect();
+
+    let saved = Organization::find_or_fail(organization.id).await?;
+    assert_eq!(saved.postal_address.as_deref(), Some("1 High Street, Leeds"));
+    assert_eq!(saved.sender_name.as_deref(), Some("Techmire Solutions"));
+    assert_eq!(saved.daily_send_limit, 300);
 
     Ok(())
 }
