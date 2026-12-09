@@ -12,7 +12,7 @@ use laravel::str;
 use laravel::time::{Timestamp, ToSpan};
 use laravel::url;
 
-use crate::actions::{campaigns, enrollments, mailboxes, suppression};
+use crate::actions::{campaigns, enrollments, inbox, mailboxes, suppression};
 use crate::models::{
     Campaign, CampaignStatus, Contact, Direction, Enrollment, EnrollmentStatus, EventLevel, Mailbox, MailboxStatus,
     Message, MessageStatus, Organization, SequenceStep, SuppressionKind, SuppressionReason,
@@ -484,7 +484,16 @@ async fn send(mut message: Message, mut mailbox: Mailbox) -> laravel::Result<boo
     match mail_provider::send_from(&mailbox, &email).await {
         Ok(response) => {
             let now = laravel::now().timestamp();
+            let conversation = inbox::conversation_for(
+                message.organization_id,
+                mailbox.id,
+                message.contact_id.unwrap_or_default(),
+                message.campaign_id,
+                message.subject.as_deref().unwrap_or_default(),
+            )
+            .await?;
             update!(message {
+                conversation_id: Some(conversation.id),
                 status: MessageStatus::Sent,
                 sent_at: Some(now),
                 attempts: message.attempts + 1,

@@ -234,6 +234,7 @@ async fn each_step_is_sent_once_with_footer_and_unsubscribe_link(app: Applicatio
     let messages = outbound(setup.campaign.id).await?;
     assert_eq!(messages.len(), 2);
     assert!(messages.iter().all(|message| message.status == MessageStatus::Sent));
+    assert!(messages.iter().all(|message| message.conversation_id.is_some()));
     assert_eq!(
         messages[0].idempotency_key.as_deref(),
         Some(format!("enrollment:{}:step:1", messages[0].enrollment_id.unwrap_or_default()).as_str())
@@ -521,7 +522,7 @@ async fn a_contact_is_in_one_live_campaign_at_a_time(_app: Application) -> larav
     let mut setup = setup(2, 50, 0).await?;
     launched(&mut setup).await?;
 
-    let mut second = create!(Campaign {
+    let second = create!(Campaign {
         organization_id: setup.organization.id,
         name: "Second",
         status: CampaignStatus::Draft,

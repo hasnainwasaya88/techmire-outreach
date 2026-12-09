@@ -4,6 +4,7 @@ pub mod contacts;
 pub mod domains;
 pub mod enrollments;
 pub mod imports;
+pub mod inbox;
 pub mod mailboxes;
 pub mod onboarding;
 pub mod privacy;

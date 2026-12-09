@@ -5,9 +5,10 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     audit_logs, auth, campaign_enrollments, campaign_launches, campaign_reviews, campaign_steps, campaigns,
     contact_data_exports, contact_exports, contact_list_members, contact_lists, contact_verifications, contacts,
-    dashboard, domain_checks, domains, import_confirmations, imports, mailbox_activation, mailbox_connection_tests,
-    mailbox_test_emails, mailboxes, passwords, sections, sending_pauses, settings, suppression_exports,
-    suppression_imports, suppressions, templates, unsubscribe, verification, verification_runs,
+    conversation_replies, conversations, dashboard, domain_checks, domains, import_confirmations, imports,
+    inbox_message_categories, inbox_syncs, mailbox_activation, mailbox_connection_tests, mailbox_test_emails,
+    mailboxes, passwords, sending_pauses, settings, suppression_exports, suppression_imports, suppressions, templates,
+    unsubscribe, verification, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
@@ -140,7 +141,20 @@ pub fn routes(route: &mut Router) {
             route.post("/templates", templates::store);
             route.put("/templates/{template}", templates::update);
             route.delete("/templates/{template}", templates::destroy);
-            route.get("/inbox", sections::inbox);
+
+            route.get("/inbox", conversations::index);
+            route
+                .post("/inbox/sync", inbox_syncs::store)
+                .middleware(Throttle::per_minute(6).bucket("inbox-sync"));
+            route.put(
+                "/inbox/messages/{inbox_message}/category",
+                inbox_message_categories::update,
+            );
+            route.get("/inbox/{conversation}", conversations::show);
+            route.put("/inbox/{conversation}", conversations::update);
+            route
+                .post("/inbox/{conversation}/replies", conversation_replies::store)
+                .middleware(Throttle::per_minute(20).bucket("inbox-replies"));
         });
 
     route.fallback(async || laravel::abort(404));

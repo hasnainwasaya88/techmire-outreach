@@ -3,6 +3,7 @@ mod campaign;
 mod contact;
 mod domain;
 mod import;
+mod inbox;
 mod mailbox;
 mod membership;
 mod organization;
@@ -21,6 +22,7 @@ pub use contact::{
 };
 pub use domain::{Domain, DomainFactory, DomainPolicy, RecordStatus};
 pub use import::{Duplicates, Import, ImportPolicy, ImportStatus};
+pub use inbox::{Conversation, ConversationPolicy, InboxCategory, InboxMessage, InboxMessagePolicy, MailboxSync};
 pub use mailbox::{
     EventLevel, Mailbox, MailboxEvent, MailboxFactory, MailboxPolicy, MailboxStatus, MailboxUsage, Preset, Provider,
     Security, presets,
