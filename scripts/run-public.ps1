@@ -52,8 +52,11 @@ while ($true) {
     }
 
     if (-not (Test-Path $app)) {
-        $built = Join-Path $root "target\release\techmire-outreach.exe"
-        if (Test-Path $built) { Copy-Item $built $app }
+        $built = @("target-build\release", "target\release") |
+            ForEach-Object { Join-Path $root "$_\techmire-outreach.exe" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+        if ($built) { Copy-Item $built $app }
     }
 
     if (Test-Path $app) {

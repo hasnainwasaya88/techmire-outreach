@@ -6,6 +6,7 @@ $runtime = Join-Path $root "runtime"
 New-Item -ItemType Directory -Force $runtime | Out-Null
 
 Push-Location $root
+$env:CARGO_TARGET_DIR = Join-Path $root "target-build"
 try {
     cargo build --release
     if ($LASTEXITCODE -ne 0) { throw "Build failed; the running version was left alone." }
@@ -17,7 +18,7 @@ try {
 
 $next = Join-Path $runtime "techmire-outreach.next.exe"
 $current = Join-Path $runtime "techmire-outreach.exe"
-Copy-Item (Join-Path $root "target\release\techmire-outreach.exe") $next -Force
+Copy-Item (Join-Path $root "target-build\release\techmire-outreach.exe") $next -Force
 
 Get-Process techmire-outreach -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $current } |
