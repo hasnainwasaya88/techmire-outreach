@@ -1,4 +1,4 @@
-# Architecture: milestone 1
+# Architecture
 
 ## Stack
 
@@ -60,13 +60,33 @@ This uses the built-in session guard with bcrypt, `Authenticatable` and `MustVer
 
 `mailboxes.smtp_password` and `imap_password` are `Encrypted<String>` columns, encrypted with the app key using `APP_CIPHER=AES-256-GCM`. They're stored as text ciphertext, marked `#[serde(skip)]` so they can't reach a page or JSON response, and redacted in `Debug` output.
 
+## Domains (milestone 2)
+
+`src/support/dns.rs` splits the work in two: `lookup` queries TXT at the apex, `<selector>._domainkey` and `_dmarc`, plus MX, through `hickory-resolver` (system resolver config); `evaluate` is a pure function from that `Snapshot` to a `Report`, so every rule is unit-tested with fixtures and no network.
+
+- **SPF:** exactly one `v=spf1` record; `+all` fails, `?all`/missing `all` warns, more than 10 DNS-lookup mechanisms warns.
+- **DKIM:** TXT at the domain's configurable selector (default `google`); TXT strings are joined; an empty `p=` (revoked key) fails.
+- **DMARC:** exactly one `v=DMARC1`; `p=quarantine`/`reject` pass, `p=none` warns.
+- **MX:** at least one record, otherwise replies bounce.
+
+Each record stores `pending|pass|warn|fail`, the raw record and a recommendation text. A domain is "ready to send" (`verified_at`) when nothing fails. Re-checks are manual (`POST /domains/{id}/checks`, throttled) and audited. Adding a domain links the organization's mailboxes on that domain; `daily_limit` caps sending across all of them (enforced by the sending milestone).
+
+## Mailboxes (milestone 2)
+
+- **Presets** (`Provider::preset`): Google Workspace (smtp.gmail.com:587 STARTTLS, imap.gmail.com:993 SSL, ceiling 2000/day), Microsoft 365 (smtp.office365.com / outlook.office365.com, 10000), Zoho EU (smtp/imap.zoho.eu, 500) and custom. A mailbox's `daily_limit` can't exceed its provider's ceiling; `min_gap_seconds` spaces sends.
+- **`MailProvider` trait** (`src/support/mail_provider.rs`): `test_smtp`, `test_imap`, `send`. `SmtpImap` implements it with `lettre` (rustls/ring) and `async-imap` (login + `SELECT INBOX`, with SSL or STARTTLS). OAuth providers (Gmail API, Microsoft Graph) slot in as further implementations.
+- **Errors are classified:** SMTP 530/534/535 and IMAP `NO`/`BAD` on LOGIN are auth failures. An auth failure (from Test connection or Send test email) sets the mailbox to `paused`, writes `auth_failure` and `paused` events, and emails the organization's admins (`MailboxPaused`). Network/TLS errors set `error` without pausing.
+- **Eligibility for campaigns:** `is_active && status = connected` (`Mailbox::eligible()` condition). Changing hosts or passwords puts a mailbox back to `pending` until it's tested again.
+- **History and usage:** `mailbox_events` (kind, level, message) is the per-mailbox error history; `mailbox_usage` holds one row per mailbox per day (`sent`, `bounced`), from which the page shows today, this month and the last 30 days.
+- **Secrets:** passwords are only ever written, never read back to the browser. Pages get `has_smtp_password`/`has_imap_password`; a blank password field on edit keeps the saved one; audit entries never include them.
+
 ## Schema in place for later P0 modules
 
-`domains`, `mailboxes`, `contact_lists`, `contacts`, `suppressions`, `campaigns`, `sequence_steps`, `enrollments`, `conversations`, `messages`. All carry `organization_id`. Only `contacts` and `mailboxes` have models so far.
+`contact_lists`, `suppressions`, `campaigns`, `sequence_steps`, `enrollments`, `conversations`, `messages`. All carry `organization_id`.
 
 ## Next milestones (P0)
 
-- **Sending.** Laravel Rust has no raw SMTP transport, so this adds a `MailProvider` trait with an SMTP implementation on the `lettre` crate, per-mailbox daily limits and send windows, and a queued `SendStep` job driven by `enrollments.next_send_at`.
+- **Sending.** A queued `SendStep` job driven by `enrollments.next_send_at`, sending through `MailProvider` from eligible mailboxes within their daily limit, minimum gap and the domain's limit, and recording `mailbox_usage`.
 - **IMAP sync** with `async-imap`: a scheduled job per mailbox that threads replies into `conversations`/`messages` and stops sequences on reply.
 - **Bounces and suppression.** DSN parsing, unsubscribe links (PECR), and a suppression check before every send.
-- **Domains** with SPF/DKIM/DMARC checks, CSV contact import/export, the campaign builder, the unified inbox UI, and a dashboard with send/reply metrics.
+- **Contacts and campaigns:** CSV import/export, the campaign builder, the unified inbox UI, and a dashboard with send/reply metrics.

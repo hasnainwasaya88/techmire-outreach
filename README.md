@@ -76,7 +76,9 @@ Tests use the `DATABASE_URL` from `.env` (or `.env.testing`). Each test borrows 
 
 - `tests/tenancy.rs` proves org A can't list, view, update or delete org B's records (404), and that role permissions are enforced (403).
 - `tests/auth.rs` covers registration (org + workspace + org_admin), login, throttling, verification, password reset, logout and audit entries.
-- `tests/mailboxes.rs` checks that SMTP/IMAP passwords are encrypted at rest and never serialized.
+- `tests/mailboxes.rs` covers mailbox tenant isolation (every action on another org's mailbox is a 404), password encryption and never sending passwords to the browser, provider ceilings, SMTP auth-code classification, auto-pause with admin email on auth failure, eligibility and daily usage.
+- `tests/domains.rs` covers domain tenant isolation, creation (scoping, linking mailboxes, audit), name validation, role checks and storing a DNS report.
+- `tests/dns.rs` unit-tests the SPF/DKIM/DMARC/MX rules against fixture records, with no live DNS.
 
 Other checks: `cargo clippy --all-targets`, `npm run types:check`, `npm run check`.
 
