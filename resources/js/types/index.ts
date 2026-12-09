@@ -17,6 +17,11 @@ export interface SharedProps {
     [key: string]: unknown;
 }
 
+export type ContactStatus = 'active' | 'unsubscribed' | 'bounced' | 'do_not_contact';
+export type VerificationStatus = 'unverified' | 'valid' | 'risky' | 'invalid';
+export type LawfulBasis = 'legitimate_interest' | 'consent';
+export type SubscriberType = 'corporate' | 'individual';
+
 export interface Contact {
     id: number;
     email: string;
@@ -24,8 +29,109 @@ export interface Contact {
     last_name: string | null;
     company: string | null;
     job_title: string | null;
-    status: string;
+    phone: string | null;
+    website: string | null;
+    industry: string | null;
+    city: string | null;
+    country: string | null;
+    source: string | null;
+    lawful_basis: LawfulBasis;
+    subscriber_type: SubscriberType;
+    status: ContactStatus;
+    verification_status: VerificationStatus;
+    verification_reason: string | null;
+    verified_at: string | null;
+    custom_fields: Record<string, string> | null;
+    import_id: number | null;
+    last_activity_at: string | null;
     created_at: string;
+}
+
+export interface Tag {
+    id: number;
+    name: string;
+}
+
+export interface ContactList {
+    id: number;
+    name: string;
+    description: string | null;
+    created_at: string;
+}
+
+export interface ContactActivity {
+    id: number;
+    kind: string;
+    description: string;
+    created_at: string;
+}
+
+export type SuppressionKind = 'email' | 'domain';
+export type SuppressionReason =
+    | 'unsubscribed'
+    | 'bounced'
+    | 'complaint'
+    | 'do_not_contact'
+    | 'manual'
+    | 'data_deletion';
+
+export interface Suppression {
+    id: number;
+    value: string;
+    kind: SuppressionKind;
+    reason: SuppressionReason;
+    note: string | null;
+    created_at: string;
+}
+
+export interface Paginated<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links: { url: string | null; label: string; active: boolean }[];
+}
+
+export interface ContactFilters {
+    q: string;
+    status: ContactStatus | null;
+    verification: VerificationStatus | null;
+    tag: number | null;
+    list: number | null;
+    country: string;
+    industry: string;
+    page: number;
+}
+
+export type ImportStatus = 'uploaded' | 'previewed' | 'completed';
+
+export interface Import {
+    id: number;
+    file_name: string;
+    source: string;
+    lawful_basis: LawfulBasis;
+    subscriber_type: SubscriberType;
+    duplicates: 'skip' | 'update';
+    tags: string[] | null;
+    status: ImportStatus;
+    total_rows: number;
+    valid_rows: number;
+    invalid_rows: number;
+    created_count: number;
+    updated_count: number;
+    skipped_count: number;
+    suppressed_count: number;
+    completed_at: string | null;
+    created_at: string;
+}
+
+export type RowOutcome = 'error' | 'create' | 'update' | 'skip' | 'suppressed';
+
+export interface ImportPreview {
+    totals: { total: number; invalid: number; create: number; update: number; skip: number; suppressed: number };
+    rows: { line: number; email: string; name: string; company: string; outcome: RowOutcome; errors: string[] }[];
 }
 
 export type RecordStatus = 'pending' | 'pass' | 'warn' | 'fail';

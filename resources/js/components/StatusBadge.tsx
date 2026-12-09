@@ -6,6 +6,18 @@ const tones: Record<string, string> = {
     fail: 'bg-red-50 text-red-700 ring-red-200',
     error: 'bg-red-50 text-red-700 ring-red-200',
     paused: 'bg-red-50 text-red-700 ring-red-200',
+    active: 'bg-green-50 text-green-700 ring-green-200',
+    valid: 'bg-green-50 text-green-700 ring-green-200',
+    completed: 'bg-green-50 text-green-700 ring-green-200',
+    create: 'bg-green-50 text-green-700 ring-green-200',
+    risky: 'bg-amber-50 text-amber-700 ring-amber-200',
+    update: 'bg-amber-50 text-amber-700 ring-amber-200',
+    previewed: 'bg-amber-50 text-amber-700 ring-amber-200',
+    invalid: 'bg-red-50 text-red-700 ring-red-200',
+    unsubscribed: 'bg-red-50 text-red-700 ring-red-200',
+    bounced: 'bg-red-50 text-red-700 ring-red-200',
+    do_not_contact: 'bg-red-50 text-red-700 ring-red-200',
+    suppressed: 'bg-red-50 text-red-700 ring-red-200',
 };
 
 export default function StatusBadge({ status, label }: { status: string; label?: string }) {
@@ -13,7 +25,7 @@ export default function StatusBadge({ status, label }: { status: string; label?:
         <span
             className={`inline-flex shrink-0 items-center rounded-full whitespace-nowrap px-2 py-0.5 text-xs font-medium ring-1 ${tones[status] ?? tones.pending}`}
         >
-            {label ?? status}
+            {label ?? status.replaceAll('_', ' ')}
         </span>
     );
 }

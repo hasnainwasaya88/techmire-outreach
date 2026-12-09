@@ -1,10 +1,12 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_logs, auth, contacts, dashboard, domain_checks, domains, mailbox_activation, mailbox_connection_tests,
-    mailbox_test_emails, mailboxes, passwords, sections, verification,
+    audit_logs, auth, contact_data_exports, contact_exports, contact_lists, contact_verifications, contacts,
+    dashboard, domain_checks, domains, import_confirmations, imports, mailbox_activation, mailbox_connection_tests,
+    mailbox_test_emails, mailboxes, passwords, sections, settings, suppression_exports, suppression_imports,
+    suppressions, verification, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
@@ -46,9 +48,37 @@ pub fn routes(route: &mut Router) {
 
             route.get("/contacts", contacts::index);
             route.post("/contacts", contacts::store);
+            route.get("/contacts/export", contact_exports::index);
+            route
+                .post("/contacts/verification-runs", verification_runs::store)
+                .middleware(Throttle::per_minute(6).bucket("verification-runs"));
             route.get("/contacts/{contact}", contacts::show);
+            route.get("/contacts/{contact}/data-export", contact_data_exports::show);
+            route
+                .post("/contacts/{contact}/verification", contact_verifications::store)
+                .middleware(Throttle::per_minute(30).bucket("contact-verification"));
             route.put("/contacts/{contact}", contacts::update);
             route.delete("/contacts/{contact}", contacts::destroy);
+
+            route.get("/lists", contact_lists::index);
+            route.post("/lists", contact_lists::store);
+            route.delete("/lists/{list}", contact_lists::destroy);
+
+            route.get("/imports", imports::index);
+            route.get("/imports/create", imports::create);
+            route.post("/imports", imports::store).middleware(LimitUploads::megabytes(12));
+            route.get("/imports/{import}", imports::show);
+            route.put("/imports/{import}", imports::update);
+            route.post("/imports/{import}/confirmation", import_confirmations::store);
+
+            route.get("/suppression", suppressions::index);
+            route.post("/suppression", suppressions::store);
+            route.get("/suppression/export", suppression_exports::index);
+            route.post("/suppression/imports", suppression_imports::store);
+            route.delete("/suppression/{suppression}", suppressions::destroy);
+
+            route.get("/settings", settings::show);
+            route.put("/settings", settings::update);
 
             route.get("/audit-logs", audit_logs::index);
 
@@ -78,8 +108,6 @@ pub fn routes(route: &mut Router) {
                 .middleware(Throttle::per_minute(5).bucket("mailbox-test-emails"));
             route.get("/campaigns", sections::campaigns);
             route.get("/inbox", sections::inbox);
-            route.get("/suppression", sections::suppression);
-            route.get("/settings", sections::settings);
         });
 
     route.fallback(async || laravel::abort(404));

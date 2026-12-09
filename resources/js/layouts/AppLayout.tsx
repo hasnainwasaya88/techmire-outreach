@@ -8,6 +8,8 @@ const navigation = [
     { label: 'Mailboxes', href: '/mailboxes' },
     { label: 'Domains', href: '/domains' },
     { label: 'Contacts', href: '/contacts' },
+    { label: 'Lists', href: '/lists' },
+    { label: 'Imports', href: '/imports' },
     { label: 'Campaigns', href: '/campaigns' },
     { label: 'Inbox', href: '/inbox' },
     { label: 'Suppression', href: '/suppression' },

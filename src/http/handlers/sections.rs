@@ -11,11 +11,3 @@ pub async fn campaigns() -> Page {
 pub async fn inbox() -> Page {
     coming_soon("Inbox", "Read and reply to every mailbox's replies in one place.")
 }
-
-pub async fn suppression() -> Page {
-    coming_soon("Suppression", "Unsubscribes, bounces and do-not-contact domains.")
-}
-
-pub async fn settings() -> Page {
-    coming_soon("Settings", "Organization, members, roles and permissions.")
-}

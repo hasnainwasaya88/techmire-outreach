@@ -1,20 +1,27 @@
 mod audit_log;
 mod contact;
 mod domain;
+mod import;
 mod mailbox;
 mod membership;
 mod organization;
 mod role_permission;
+mod suppression;
 mod user;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
-pub use contact::{Contact, ContactFactory, ContactPolicy};
+pub use contact::{
+    Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus, LawfulBasis,
+    SubscriberType, Tag, VerificationStatus,
+};
+pub use import::{Duplicates, Import, ImportPolicy, ImportStatus};
 pub use domain::{Domain, DomainFactory, DomainPolicy, RecordStatus};
 pub use mailbox::{
     EventLevel, Mailbox, MailboxEvent, MailboxFactory, MailboxPolicy, MailboxStatus, MailboxUsage, Preset, Provider,
     Security, presets,
 };
 pub use membership::{Membership, Role};
-pub use organization::{Organization, OrganizationFactory, Workspace};
+pub use organization::{Organization, OrganizationFactory, OrganizationSettingsPolicy, Workspace};
 pub use role_permission::{Ability, RolePermission};
+pub use suppression::{Suppression, SuppressionKind, SuppressionPolicy, SuppressionReason};
 pub use user::{User, UserFactory};
