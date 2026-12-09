@@ -18,7 +18,17 @@ If an old Composer `laravel` installer is also on your PATH, move `%USERPROFILE%
 
 ## Local setup
 
-1. Create the database and a user. The test suite creates throwaway copies named `techmire_outreach_*`, so grant on that pattern:
+1. Start a database. On the main dev PC the app uses its own MariaDB on `127.0.0.1:3307`, which runs XAMPP's binaries against a data directory outside the repo (`..\mariadb-techmire`), so XAMPP's own databases are untouched:
+
+   ```powershell
+   .\scripts\start-db.ps1
+   ```
+
+   Laravel for Rust's `mariadb://` dialect uses `INSERT ... RETURNING`, which needs MariaDB 10.5+. XAMPP ships 10.4, so connect with the **`mysql://`** scheme, which works with 10.4. On MariaDB 10.5+ either scheme works; on MySQL 8 use `mysql://`.
+
+   On MariaDB 10.4, also keep `SESSION_DRIVER=file` and `CACHE_STORE=memory` (the `.env.example` defaults). The framework's `database` session and cache stores upsert with MySQL 8.0.19+ syntax (`INSERT ... AS excluded ON DUPLICATE KEY UPDATE`), and 10.4 rejects it. Tests can't catch this because they use the in-memory session driver. Once the DB is MySQL 8.0.19+ you can switch both back to `database`.
+
+   Create the database and a user. The test suite creates throwaway copies named `techmire_outreach_*`, so grant on that pattern:
 
    ```sql
    CREATE DATABASE techmire_outreach CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -33,7 +43,7 @@ If an old Composer `laravel` installer is also on your PATH, move `%USERPROFILE%
    Copy-Item .env.example .env
    ```
 
-   Set `DATABASE_URL=mariadb://techmire:<password>@127.0.0.1/techmire_outreach`. Use the `mysql://` scheme and `DB_CONNECTION=mysql` for MySQL 8. Then generate a key with `laravel key:generate`. `APP_CIPHER=AES-256-GCM` must be set *before* generating the key.
+   Set `DATABASE_URL=mysql://techmire:<password>@127.0.0.1:3307/techmire_outreach`. Then generate a key with `laravel key:generate`. `APP_CIPHER=AES-256-GCM` must be set *before* generating the key.
 
 3. Install, migrate and seed:
 
@@ -77,7 +87,7 @@ Other checks: `cargo clippy --all-targets`, `npm run types:check`, `npm run chec
 | `APP_KEY`, `APP_CIPHER` | Encryption key and cipher (AES-256-GCM) for cookies and encrypted columns |
 | `APP_URL` | Base URL used in verification and reset links |
 | `DB_CONNECTION`, `DATABASE_URL` | `mariadb` or `mysql` connection |
-| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | All `database` by default |
+| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | `file`, `memory`, `database` (see the MariaDB 10.4 note above) |
 | `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Transactional mail. `log` writes emails to the log in development |
 | `BCRYPT_ROUNDS` | Password hashing cost |
 

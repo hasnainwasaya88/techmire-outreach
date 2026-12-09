@@ -19,3 +19,4 @@
 /target
 Thumbs.db
 .env.testing
+/target-test

@@ -7,8 +7,8 @@ fn database(env: &Env) -> Database {
 
     database
         .add_connection(
-            "mariadb",
-            ConnectionConfig::new("mariadb://root@127.0.0.1/techmire_outreach"),
+            "mysql",
+            ConnectionConfig::new("mysql://root@127.0.0.1:3307/techmire_outreach"),
         )
         .apply_env(env);
 

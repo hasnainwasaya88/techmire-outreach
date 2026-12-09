@@ -3,7 +3,7 @@
 ## Stack
 
 - **Laravel for Rust 0.3** (beta) with Axum underneath. The app compiles to one binary that serves HTTP and also runs `migrate`, `queue:work` and `schedule:run`.
-- **MySQL / MariaDB** via the `database-mysql` feature. The connection scheme (`mariadb://` or `mysql://`) selects the SQL dialect.
+- **MySQL / MariaDB** via the `database-mysql` feature. The connection scheme (`mariadb://` or `mysql://`) selects the SQL dialect. Local dev runs MariaDB 10.4 (XAMPP binaries) on port 3307 with the `mysql://` dialect, because the `mariadb://` dialect emits `INSERT ... RETURNING`, which needs 10.5+. Sessions use the `file` driver and the cache uses `memory`, because the framework's `database` session/cache stores upsert with MySQL 8.0.19+ `AS excluded` syntax, which 10.4 rejects. Moving to MySQL 8 later lets both go back to `database`.
 - **Inertia v3 + React 19 + TypeScript + Tailwind 4** with Vite Plus. Pages live in `resources/js/pages`.
 
 ## Tenancy
