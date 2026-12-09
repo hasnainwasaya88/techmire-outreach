@@ -1,34 +1,86 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Techmire Outreach
 
-## About Laravel
+Internal cold-email platform for Techmire Solutions' outreach to UK schools, colleges and universities. It's built with [Laravel for Rust](https://laravel.com/rust) (beta, 0.x), MySQL/MariaDB, and Inertia + React + TypeScript + Tailwind.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+This is **milestone 1** of the P0 build. It covers multi-tenant auth, roles and permissions, the audit log, the app shell, tenant-scoped contacts, and the schema for the remaining P0 modules. Sending (SMTP via `lettre`) and IMAP sync come in later milestones. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Requirements (Windows)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Tool | Version | Install |
+| --- | --- | --- |
+| Rust | 1.99+ | `winget install Rustlang.Rustup`, then `rustup default stable` |
+| C++ Build Tools | VS 2022 "Desktop development with C++" | `winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"` |
+| Node.js | 22.18+ or 24.11+ | <https://nodejs.org> |
+| Laravel CLI | 0.5+ (`laravel --version` prints `Laravel CLI ...`) | `powershell -ExecutionPolicy Bypass -c "irm https://laravel.com/install.ps1 \| iex"` |
+| MySQL 8 or MariaDB 10.4+ | XAMPP's MariaDB works | XAMPP / Laragon / `winget install Oracle.MySQL` |
 
-## Learning Laravel
+If an old Composer `laravel` installer is also on your PATH, move `%USERPROFILE%\.laravel\bin` above it.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+## Local setup
 
-## Code of Conduct
+1. Create the database and a user. The test suite creates throwaway copies named `techmire_outreach_*`, so grant on that pattern:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+   ```sql
+   CREATE DATABASE techmire_outreach CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'techmire'@'localhost' IDENTIFIED BY 'choose-a-password';
+   GRANT ALL PRIVILEGES ON `techmire\_outreach%`.* TO 'techmire'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
 
-## Security Vulnerabilities
+2. Configure the environment:
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-## License
+   Set `DATABASE_URL=mariadb://techmire:<password>@127.0.0.1/techmire_outreach`. Use the `mysql://` scheme and `DB_CONNECTION=mysql` for MySQL 8. Then generate a key with `laravel key:generate`. `APP_CIPHER=AES-256-GCM` must be set *before* generating the key.
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+3. Install, migrate and seed:
+
+   ```powershell
+   npm install
+   laravel migrate
+   laravel db:seed      # optional: "Techmire Solutions" org + test@example.com / password
+   ```
+
+4. Run everything (web server, queue worker and Vite) with `laravel dev`, then open <http://127.0.0.1:8000>.
+
+## Queue worker and scheduler
+
+`laravel dev` already runs a queue worker. To run the pieces separately:
+
+```powershell
+laravel queue:work            # verification and password reset emails are queued
+laravel schedule:work         # runs the scheduler every minute in the foreground
+```
+
+In production, run the compiled binary: `techmire-outreach queue:work` under a process supervisor, and `techmire-outreach schedule:run` every minute from cron or Windows Task Scheduler.
+
+## Tests
+
+```powershell
+cargo test
+```
+
+Tests use the `DATABASE_URL` from `.env` (or `.env.testing`). Each test borrows its own copy of the database, so the DB user needs the wildcard grant above. Key suites:
+
+- `tests/tenancy.rs` proves org A can't list, view, update or delete org B's records (404), and that role permissions are enforced (403).
+- `tests/auth.rs` covers registration (org + workspace + org_admin), login, throttling, verification, password reset, logout and audit entries.
+- `tests/mailboxes.rs` checks that SMTP/IMAP passwords are encrypted at rest and never serialized.
+
+Other checks: `cargo clippy --all-targets`, `npm run types:check`, `npm run check`.
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_KEY`, `APP_CIPHER` | Encryption key and cipher (AES-256-GCM) for cookies and encrypted columns |
+| `APP_URL` | Base URL used in verification and reset links |
+| `DB_CONNECTION`, `DATABASE_URL` | `mariadb` or `mysql` connection |
+| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` | All `database` by default |
+| `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Transactional mail. `log` writes emails to the log in development |
+| `BCRYPT_ROUNDS` | Password hashing cost |
+
+## Compliance notes
+
+The target is UK PECR and UK GDPR for B2B outreach to institutions. Every create, update and delete, and every login and logout, is written to `audit_logs`. There is no warm-up network. Suppression handling lands in a later milestone.
