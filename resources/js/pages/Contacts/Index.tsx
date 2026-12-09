@@ -49,7 +49,11 @@ export default function Index({ contacts, filters, tags, lists, countries, indus
 
     function saveList(event: FormEvent) {
         event.preventDefault();
-        router.post('/lists', { name: listName, filters }, { onSuccess: () => setListName('') });
+        router.post(
+            '/lists',
+            { name: listName, filters: { ...filters } as Record<string, string | number | null> },
+            { onSuccess: () => setListName('') },
+        );
     }
 
     return (
@@ -226,7 +230,11 @@ export default function Index({ contacts, filters, tags, lists, countries, indus
                             </td>
                             <td className="px-4 py-2">
                                 <StatusBadge
-                                    status={contact.verification_status === 'unverified' ? 'pending' : contact.verification_status}
+                                    status={
+                                        contact.verification_status === 'unverified'
+                                            ? 'pending'
+                                            : contact.verification_status
+                                    }
                                     label={contact.verification_status}
                                 />
                             </td>
@@ -235,7 +243,9 @@ export default function Index({ contacts, filters, tags, lists, countries, indus
                     {contacts.data.length === 0 && (
                         <tr>
                             <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
-                                {filtered ? 'No contacts match these filters.' : 'No contacts yet. Import a CSV to get started.'}
+                                {filtered
+                                    ? 'No contacts match these filters.'
+                                    : 'No contacts yet. Import a CSV to get started.'}
                             </td>
                         </tr>
                     )}

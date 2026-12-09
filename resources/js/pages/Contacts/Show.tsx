@@ -32,7 +32,7 @@ const textFields = [
 
 export default function Show({ contact, tags, lists, allLists, activities, suppression, sendable, can }: Props) {
     const form = useForm({
-        ...Object.fromEntries(textFields.map(([name]) => [name, contact[name] ?? ''])),
+        text: Object.fromEntries(textFields.map(([name]) => [name, contact[name] ?? ''])) as Record<string, string>,
         lawful_basis: contact.lawful_basis,
         subscriber_type: contact.subscriber_type,
         status: contact.status,
@@ -43,8 +43,9 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
 
     function submit(event: FormEvent) {
         event.preventDefault();
-        form.transform(({ custom, ...data }) => ({
+        form.transform(({ custom, text, ...data }) => ({
             ...data,
+            ...text,
             custom_fields: Object.fromEntries(custom.filter(([key]) => key.trim() !== '')),
         }));
         form.put(`/contacts/${contact.id}`, { preserveScroll: true });
@@ -80,7 +81,8 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
 
             {suppression && (
                 <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-                    On the suppression list ({suppression.kind === 'domain' ? `whole domain ${suppression.value}` : 'this address'},{' '}
+                    On the suppression list (
+                    {suppression.kind === 'domain' ? `whole domain ${suppression.value}` : 'this address'},{' '}
                     {suppression.reason.replaceAll('_', ' ')}). Campaigns will never email it.
                 </p>
             )}
@@ -91,7 +93,9 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
             <div className="mb-6 flex flex-wrap gap-2">
                 {can.update && (
                     <button
-                        onClick={() => router.post(`/contacts/${contact.id}/verification`, {}, { preserveScroll: true })}
+                        onClick={() =>
+                            router.post(`/contacts/${contact.id}/verification`, {}, { preserveScroll: true })
+                        }
                         className="rounded-md bg-white px-4 py-2 text-sm font-medium ring-1 ring-slate-300"
                     >
                         Check email
@@ -124,8 +128,10 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
                         <label key={name} className="flex flex-col gap-1 text-sm">
                             <span className="font-medium text-slate-700">{label}</span>
                             <input
-                                value={(form.data as Record<string, unknown>)[name] as string}
-                                onChange={(event) => form.setData(name, event.target.value)}
+                                value={form.data.text[name]}
+                                onChange={(event) =>
+                                    form.setData('text', { ...form.data.text, [name]: event.target.value })
+                                }
                                 readOnly={!can.update}
                                 className={input}
                             />
@@ -136,7 +142,9 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
                         <span className="font-medium text-slate-700">Lawful basis</span>
                         <select
                             value={form.data.lawful_basis}
-                            onChange={(event) => form.setData('lawful_basis', event.target.value as Contact['lawful_basis'])}
+                            onChange={(event) =>
+                                form.setData('lawful_basis', event.target.value as Contact['lawful_basis'])
+                            }
                             className={input}
                         >
                             {lawfulBases.map((option) => (
@@ -276,7 +284,11 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
                         {activities.map((activity) => (
                             <li key={activity.id} className="flex items-start gap-3">
                                 <StatusBadge
-                                    status={activity.kind === 'suppressed' || activity.kind === 'opted_out' ? 'fail' : 'pending'}
+                                    status={
+                                        activity.kind === 'suppressed' || activity.kind === 'opted_out'
+                                            ? 'fail'
+                                            : 'pending'
+                                    }
                                     label={activity.kind.replaceAll('_', ' ')}
                                 />
                                 <div className="min-w-0 flex-1">
@@ -292,7 +304,10 @@ export default function Show({ contact, tags, lists, allLists, activities, suppr
                         {contact.import_id && (
                             <>
                                 {' '}
-                                by <Link href={`/imports/${contact.import_id}`} className="text-indigo-600">import #{contact.import_id}</Link>
+                                by{' '}
+                                <Link href={`/imports/${contact.import_id}`} className="text-indigo-600">
+                                    import #{contact.import_id}
+                                </Link>
                             </>
                         )}
                         . Last activity {formatDate(contact.last_activity_at)}.
