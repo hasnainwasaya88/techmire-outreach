@@ -23,8 +23,8 @@ async fn a_user_only_sees_their_own_organizations_contacts(app: Application) -> 
         .assert_ok()
         .assert_inertia()
         .component("Contacts/Index")
-        .has_count("contacts", 1)
-        .equals("contacts.0.email", "head@a.example");
+        .has_count("contacts.data", 1)
+        .equals("contacts.data.0.email", "head@a.example");
 
     Ok(())
 }

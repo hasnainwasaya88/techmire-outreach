@@ -31,13 +31,20 @@ pub async fn store(
         Ok(sheet) => sheet,
         Err(message) if message.contains("no contacts") => {
             // One value only: the "header" is the value itself.
-            spreadsheet::Sheet { headers: Vec::new(), rows: vec![vec![String::from_utf8_lossy(&bytes).trim().to_owned()]] }
+            spreadsheet::Sheet {
+                headers: Vec::new(),
+                rows: vec![vec![String::from_utf8_lossy(&bytes).trim().to_owned()]],
+            }
         }
         Err(message) => invalid!(file => message),
     };
 
     let reason = form.reason.unwrap_or(SuppressionReason::DoNotContact);
-    let values = sheet.headers.iter().take(1).chain(sheet.rows.iter().filter_map(|row| row.first()));
+    let values = sheet
+        .headers
+        .iter()
+        .take(1)
+        .chain(sheet.rows.iter().filter_map(|row| row.first()));
 
     let (mut added, mut existing, mut rejected, mut contacts_updated) = (0usize, 0usize, 0usize, 0usize);
 
@@ -46,13 +53,30 @@ pub async fn store(
             rejected += 1;
             continue;
         };
-        let result = suppression::add(organization_id, kind, &value, reason, Some("Imported".into()), Some(user.id)).await?;
-        if result.created { added += 1 } else { existing += 1 }
+        let result = suppression::add(
+            organization_id,
+            kind,
+            &value,
+            reason,
+            Some("Imported".into()),
+            Some(user.id),
+        )
+        .await?;
+        if result.created {
+            added += 1
+        } else {
+            existing += 1
+        }
         contacts_updated += result.contacts_updated;
     }
 
     // The first "rejected" value is usually just the header row.
-    let rejected = rejected.saturating_sub(usize::from(sheet.headers.first().is_some_and(|h| suppression::normalize(h).is_none())));
+    let rejected = rejected.saturating_sub(usize::from(
+        sheet
+            .headers
+            .first()
+            .is_some_and(|h| suppression::normalize(h).is_none()),
+    ));
 
     audit::record(
         form.request(),

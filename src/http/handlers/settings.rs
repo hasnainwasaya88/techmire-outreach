@@ -19,14 +19,23 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     let organization = Organization::find_or_fail(tenancy::organization_id(&user)?).await?;
     let can_update = user.can(OrganizationSettingsPolicy::update, ()).await?;
 
-    Ok(inertia::render("Settings/Show", props! { organization, "canUpdate" => can_update }))
+    Ok(inertia::render(
+        "Settings/Show",
+        props! { organization, "canUpdate" => can_update },
+    ))
 }
 
-pub async fn update(Authenticated(user): Authenticated<User>, form: ValidRequest<EditSettings>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    form: ValidRequest<EditSettings>,
+) -> laravel::Result<Redirect> {
     let mut organization = Organization::find_or_fail(tenancy::organization_id(&user)?).await?;
     let before = organization.retention_months;
 
-    update!(organization { retention_months: form.retention_months }).await?;
+    update!(organization {
+        retention_months: form.retention_months
+    })
+    .await?;
 
     audit::record(
         form.request(),

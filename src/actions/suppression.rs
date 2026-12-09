@@ -69,7 +69,10 @@ pub struct SuppressedSet {
 
 impl SuppressedSet {
     pub async fn load(organization_id: u64) -> laravel::Result<Self> {
-        let mut set = Self { emails: HashSet::new(), domains: HashSet::new() };
+        let mut set = Self {
+            emails: HashSet::new(),
+            domains: HashSet::new(),
+        };
 
         for suppression in Suppression::query()
             .filter(Suppression::in_organization(organization_id))
@@ -142,7 +145,7 @@ pub async fn add(
 
     let matching = match kind {
         SuppressionKind::Email => Contact::email.eq(value),
-        SuppressionKind::Domain => Contact::email.ends_with(&format!("@{value}")),
+        SuppressionKind::Domain => Contact::email.ends_with(format!("@{value}")),
     };
 
     let affected = Contact::query()
@@ -165,7 +168,11 @@ pub async fn add(
         .await?;
     }
 
-    Ok(Added { suppression, created, contacts_updated })
+    Ok(Added {
+        suppression,
+        created,
+        contacts_updated,
+    })
 }
 
 pub fn reason_label(reason: SuppressionReason) -> &'static str {

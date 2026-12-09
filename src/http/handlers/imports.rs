@@ -8,9 +8,7 @@ use serde_json::json;
 use crate::actions::audit::{self, Entry};
 use crate::actions::contacts;
 use crate::actions::imports::{self, FIELDS};
-use crate::models::{
-    ContactList, Duplicates, Import, ImportPolicy, ImportStatus, LawfulBasis, SubscriberType, User,
-};
+use crate::models::{ContactList, Duplicates, Import, ImportPolicy, ImportStatus, LawfulBasis, SubscriberType, User};
 use crate::support::{spreadsheet, tenancy};
 
 #[laravel::input]
@@ -51,7 +49,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     let can_create = user.can(ImportPolicy::create, ()).await?;
 
-    Ok(inertia::render("Imports/Index", props! { imports, "canCreate" => can_create }))
+    Ok(inertia::render(
+        "Imports/Index",
+        props! { imports, "canCreate" => can_create },
+    ))
 }
 
 pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -67,11 +68,17 @@ pub async fn create(Authenticated(user): Authenticated<User>) -> laravel::Result
     Ok(inertia::render("Imports/Create", props! { lists }))
 }
 
-pub async fn store(Authenticated(user): Authenticated<User>, form: ValidRequest<NewImport>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    form: ValidRequest<NewImport>,
+) -> laravel::Result<Redirect> {
     let organization_id = tenancy::organization_id(&user)?;
 
     let file_name: String = form.file.client_name().chars().take(200).collect();
-    let extension = file_name.rsplit_once('.').map(|(_, ext)| ext.to_lowercase()).unwrap_or_default();
+    let extension = file_name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_lowercase())
+        .unwrap_or_default();
 
     let bytes = form.file.bytes().await?;
     let sheet = match spreadsheet::parse(&bytes, &extension) {
@@ -82,7 +89,9 @@ pub async fn store(Authenticated(user): Authenticated<User>, form: ValidRequest<
     let contact_list_id = match (form.contact_list_id, form.new_list.as_deref().map(str::trim)) {
         (_, Some(name)) if !name.is_empty() => Some(find_or_create_list(organization_id, name).await?),
         (Some(id), _) => {
-            let list = ContactList::find(id).await?.filter(|list| list.organization_id == organization_id);
+            let list = ContactList::find(id)
+                .await?
+                .filter(|list| list.organization_id == organization_id);
             match list {
                 Some(list) => Some(list.id),
                 None => invalid!(contact_list_id => "Choose one of your lists."),
@@ -163,7 +172,10 @@ pub async fn show(Authenticated(user): Authenticated<User>, import: Import) -> l
         Some(id) => ContactList::find(id).await?,
         None => None,
     };
-    let fields: Vec<_> = FIELDS.iter().map(|(key, label)| json!({ "key": key, "label": label })).collect();
+    let fields: Vec<_> = FIELDS
+        .iter()
+        .map(|(key, label)| json!({ "key": key, "label": label }))
+        .collect();
 
     Ok(inertia::render(
         "Imports/Show",
@@ -202,7 +214,9 @@ pub async fn update(
 
     audit::record(
         form.request(),
-        Entry::new("import.mapped", &user).on("import", import.id).changes(json!({ "mapping": form.mapping })),
+        Entry::new("import.mapped", &user)
+            .on("import", import.id)
+            .changes(json!({ "mapping": form.mapping })),
     )
     .await?;
 

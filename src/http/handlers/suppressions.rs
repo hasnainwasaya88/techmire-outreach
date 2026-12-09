@@ -101,7 +101,10 @@ pub async fn store(
 
     Ok(Redirect::back().with(
         "status",
-        format!("{value} added. {} matching contact(s) set to do not contact.", added.contacts_updated),
+        format!(
+            "{value} added. {} matching contact(s) set to do not contact.",
+            added.contacts_updated
+        ),
     ))
 }
 
@@ -123,7 +126,13 @@ pub async fn destroy(
     let changes = json!({ "kind": entry.kind, "value": entry.value, "reason": entry.reason });
     entry.delete().await?;
 
-    audit::record(&request, Entry::new("suppression.removed", &user).on("suppression", id).changes(changes)).await?;
+    audit::record(
+        &request,
+        Entry::new("suppression.removed", &user)
+            .on("suppression", id)
+            .changes(changes),
+    )
+    .await?;
 
     Ok(Redirect::back().with(
         "status",

@@ -110,7 +110,10 @@ pub fn validate_mapping(headers: &[String], mapping: &[String]) -> Result<(), St
 
     for field in SINGLE_FIELDS {
         let count = mapping.iter().filter(|mapped| *mapped == field).count();
-        let label = FIELDS.iter().find(|(key, _)| *key == field).map_or(field, |(_, label)| label);
+        let label = FIELDS
+            .iter()
+            .find(|(key, _)| *key == field)
+            .map_or(field, |(_, label)| label);
 
         if field == "email" && count == 0 {
             return Err("Choose which column holds the email address.".into());
@@ -154,7 +157,10 @@ pub fn map_rows(sheet: &Sheet, mapping: &[String]) -> Vec<MappedRow> {
         .iter()
         .enumerate()
         .map(|(index, cells)| {
-            let mut row = MappedRow { line: index + 2, ..MappedRow::default() };
+            let mut row = MappedRow {
+                line: index + 2,
+                ..MappedRow::default()
+            };
 
             for (column, field) in mapping.iter().enumerate() {
                 let value = cells.get(column).map(|cell| cell.trim()).unwrap_or_default();
@@ -168,7 +174,8 @@ pub fn map_rows(sheet: &Sheet, mapping: &[String]) -> Vec<MappedRow> {
                     "tags" => row.tags.extend(contacts::split_tags(value)),
                     "custom" => {
                         let header = sheet.headers.get(column).map_or("field", String::as_str);
-                        row.custom.insert(custom_key(header), Value::String(truncate(value, 1_000)));
+                        row.custom
+                            .insert(custom_key(header), Value::String(truncate(value, 1_000)));
                     }
                     other => {
                         let Some(key) = SINGLE_FIELDS.iter().find(|key| **key == other) else {
@@ -239,7 +246,11 @@ pub struct Preview {
 
 pub async fn load_sheet(import: &Import) -> laravel::Result<Sheet> {
     let bytes = storage::get(&import.path).await?;
-    let extension = import.file_name.rsplit_once('.').map(|(_, ext)| ext.to_lowercase()).unwrap_or_default();
+    let extension = import
+        .file_name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_lowercase())
+        .unwrap_or_default();
 
     spreadsheet::parse(&bytes, &extension).map_err(laravel::Error::msg)
 }
@@ -276,7 +287,12 @@ async fn existing_contacts(organization_id: u64, emails: Vec<String>) -> laravel
     Ok(existing)
 }
 
-fn outcome(row: &MappedRow, existing: &HashMap<String, Contact>, suppressed: &SuppressedSet, duplicates: Duplicates) -> RowOutcome {
+fn outcome(
+    row: &MappedRow,
+    existing: &HashMap<String, Contact>,
+    suppressed: &SuppressedSet,
+    duplicates: Duplicates,
+) -> RowOutcome {
     if !row.is_valid() {
         RowOutcome::Error
     } else if suppressed.contains(&row.email) {
@@ -293,11 +309,18 @@ fn outcome(row: &MappedRow, existing: &HashMap<String, Contact>, suppressed: &Su
 
 /// Works out what confirming would do to each row, without writing anything.
 pub async fn preview(import: &Import, rows: &[MappedRow]) -> laravel::Result<Preview> {
-    let emails = rows.iter().filter(|row| row.is_valid()).map(|row| row.email.clone()).collect();
+    let emails = rows
+        .iter()
+        .filter(|row| row.is_valid())
+        .map(|row| row.email.clone())
+        .collect();
     let existing = existing_contacts(import.organization_id, emails).await?;
     let suppressed = SuppressedSet::load(import.organization_id).await?;
 
-    let mut totals = Totals { total: rows.len(), ..Totals::default() };
+    let mut totals = Totals {
+        total: rows.len(),
+        ..Totals::default()
+    };
     let mut shown = Vec::new();
 
     for row in rows {
@@ -344,13 +367,20 @@ fn merge_custom(existing: Option<&Value>, incoming: &Map<String, Value>) -> Opti
 /// touches suppressed addresses, then adds the contacts to the import's list and tags.
 pub async fn run(import: &mut Import, rows: &[MappedRow], user_id: Option<u64>) -> laravel::Result<Totals> {
     let organization_id = import.organization_id;
-    let emails = rows.iter().filter(|row| row.is_valid()).map(|row| row.email.clone()).collect();
+    let emails = rows
+        .iter()
+        .filter(|row| row.is_valid())
+        .map(|row| row.email.clone())
+        .collect();
     let mut existing = existing_contacts(organization_id, emails).await?;
     let suppressed = SuppressedSet::load(organization_id).await?;
     let mut tags = TagCache::load(organization_id).await?;
     let import_tag_ids = tags.ids(&tags_of(import)).await?;
 
-    let mut totals = Totals { total: rows.len(), ..Totals::default() };
+    let mut totals = Totals {
+        total: rows.len(),
+        ..Totals::default()
+    };
     let mut imported_ids = Vec::new();
     let mut row_tags: HashMap<Vec<String>, Vec<u64>> = HashMap::new();
     let now = laravel::now().timestamp();

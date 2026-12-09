@@ -19,8 +19,12 @@ pub enum ContactStatus {
 }
 
 impl ContactStatus {
-    pub const ALL: [ContactStatus; 4] =
-        [ContactStatus::Active, ContactStatus::Unsubscribed, ContactStatus::Bounced, ContactStatus::DoNotContact];
+    pub const ALL: [ContactStatus; 4] = [
+        ContactStatus::Active,
+        ContactStatus::Unsubscribed,
+        ContactStatus::Bounced,
+        ContactStatus::DoNotContact,
+    ];
 }
 
 /// The UK GDPR / PECR basis for emailing the contact.

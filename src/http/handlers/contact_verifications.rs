@@ -23,7 +23,14 @@ pub async fn apply(contact: &mut Contact, outcome: Outcome, user_id: Option<u64>
             VerificationStatus::Unverified => "unverified",
         };
         let reason = outcome.reason.map(|reason| format!(" {reason}")).unwrap_or_default();
-        contacts::log_activity(contact, user_id, "verified", format!("Email checked: {label}.{reason}"), None).await?;
+        contacts::log_activity(
+            contact,
+            user_id,
+            "verified",
+            format!("Email checked: {label}.{reason}"),
+            None,
+        )
+        .await?;
     }
 
     Ok(())

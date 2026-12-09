@@ -49,16 +49,22 @@ impl ContactFilters {
             conditions.push(Contact::verification_status.eq(verification));
         }
         if let Some(tag) = self.tag {
-            conditions.push(Contact::id.is_in(
-                db::table("contact_tag").select(["contact_id"]).filter(col("tag_id").eq(tag)),
-            ));
+            conditions.push(
+                Contact::id.is_in(
+                    db::table("contact_tag")
+                        .select(["contact_id"])
+                        .filter(col("tag_id").eq(tag)),
+                ),
+            );
         }
         if let Some(list) = self.list {
-            conditions.push(Contact::id.is_in(
-                db::table("contact_contact_list")
-                    .select(["contact_id"])
-                    .filter(col("contact_list_id").eq(list)),
-            ));
+            conditions.push(
+                Contact::id.is_in(
+                    db::table("contact_contact_list")
+                        .select(["contact_id"])
+                        .filter(col("contact_list_id").eq(list)),
+                ),
+            );
         }
         if !self.country.trim().is_empty() {
             conditions.push(Contact::country.eq(self.country.trim()));
@@ -134,7 +140,12 @@ impl TagCache {
             let id = match self.ids.get(&key) {
                 Some(id) => *id,
                 None => {
-                    let id = match create!(Tag { organization_id: self.organization_id, name }).await {
+                    let id = match create!(Tag {
+                        organization_id: self.organization_id,
+                        name
+                    })
+                    .await
+                    {
                         Ok(tag) => tag.id,
                         Err(error) if db::is_unique_violation(&error) => Tag::query()
                             .filter(Tag::organization_id.eq(self.organization_id) & Tag::name.eq(name.as_str()))
@@ -186,5 +197,8 @@ pub async fn attach_to_list(contact_ids: &[u64], list_id: u64) -> laravel::Resul
 }
 
 pub async fn touch_activity(contact: &mut Contact) -> laravel::Result<()> {
-    update!(contact { last_activity_at: Some(laravel::now().timestamp()) }).await
+    update!(contact {
+        last_activity_at: Some(laravel::now().timestamp())
+    })
+    .await
 }

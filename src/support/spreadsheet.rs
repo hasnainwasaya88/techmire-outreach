@@ -28,13 +28,22 @@ pub fn parse(bytes: &[u8], extension: &str) -> Result<Sheet, String> {
         return Err("The file has a header row but no contacts.".into());
     }
     if rows.len() > MAX_ROWS {
-        return Err(format!("The file has {} rows; split it into files of at most {MAX_ROWS}.", rows.len()));
+        return Err(format!(
+            "The file has {} rows; split it into files of at most {MAX_ROWS}.",
+            rows.len()
+        ));
     }
 
     let headers = headers
         .into_iter()
         .enumerate()
-        .map(|(index, header)| if header.is_empty() { format!("Column {}", index + 1) } else { header })
+        .map(|(index, header)| {
+            if header.is_empty() {
+                format!("Column {}", index + 1)
+            } else {
+                header
+            }
+        })
         .collect();
 
     Ok(Sheet { headers, rows })
@@ -64,16 +73,17 @@ fn read_csv(bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
 fn delimiter(text: &str) -> u8 {
     let first_line = text.lines().next().unwrap_or_default();
 
-    [b',', b';', b'\t']
-        .into_iter()
+    b",;\t"
+        .iter()
+        .copied()
         .max_by_key(|delimiter| first_line.bytes().filter(|byte| byte == delimiter).count())
         .filter(|delimiter| first_line.as_bytes().contains(delimiter))
         .unwrap_or(b',')
 }
 
 fn read_workbook(bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
-    let mut workbook =
-        open_workbook_auto_from_rs(Cursor::new(bytes.to_vec())).map_err(|error| format!("The spreadsheet couldn't be read: {error}"))?;
+    let mut workbook = open_workbook_auto_from_rs(Cursor::new(bytes.to_vec()))
+        .map_err(|error| format!("The spreadsheet couldn't be read: {error}"))?;
 
     let range = workbook
         .worksheet_range_at(0)

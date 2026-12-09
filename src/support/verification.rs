@@ -30,7 +30,10 @@ pub struct Outcome {
 
 impl Outcome {
     fn new(status: VerificationStatus, reason: impl Into<Option<String>>) -> Self {
-        Self { status, reason: reason.into() }
+        Self {
+            status,
+            reason: reason.into(),
+        }
     }
 }
 
@@ -70,7 +73,10 @@ pub fn check_syntax(email: &str) -> Result<(), &'static str> {
     }) {
         return Err("The domain isn't a valid host name.");
     }
-    if labels.last().is_some_and(|tld| tld.len() < 2 || tld.chars().all(|c| c.is_ascii_digit())) {
+    if labels
+        .last()
+        .is_some_and(|tld| tld.len() < 2 || tld.chars().all(|c| c.is_ascii_digit()))
+    {
         return Err("The domain has no valid top-level domain.");
     }
 
@@ -111,9 +117,14 @@ pub struct Verifier {
 
 impl Verifier {
     pub fn new() -> Self {
-        let resolver = TokioResolver::builder_tokio().ok().and_then(|builder| builder.build().ok());
+        let resolver = TokioResolver::builder_tokio()
+            .ok()
+            .and_then(|builder| builder.build().ok());
 
-        Self { resolver, domains: HashMap::new() }
+        Self {
+            resolver,
+            domains: HashMap::new(),
+        }
     }
 
     pub async fn verify(&mut self, email: &str) -> Outcome {
@@ -123,7 +134,10 @@ impl Verifier {
             return evaluate(&email, None);
         }
 
-        let domain = email.rsplit_once('@').map(|(_, domain)| domain.to_owned()).unwrap_or_default();
+        let domain = email
+            .rsplit_once('@')
+            .map(|(_, domain)| domain.to_owned())
+            .unwrap_or_default();
 
         let mail = match self.domains.get(&domain) {
             Some(mail) => *mail,

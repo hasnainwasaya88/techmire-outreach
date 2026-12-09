@@ -11,11 +11,11 @@ mod user;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use contact::{
-    Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus, LawfulBasis,
-    SubscriberType, Tag, VerificationStatus,
+    Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus,
+    LawfulBasis, SubscriberType, Tag, VerificationStatus,
 };
-pub use import::{Duplicates, Import, ImportPolicy, ImportStatus};
 pub use domain::{Domain, DomainFactory, DomainPolicy, RecordStatus};
+pub use import::{Duplicates, Import, ImportPolicy, ImportStatus};
 pub use mailbox::{
     EventLevel, Mailbox, MailboxEvent, MailboxFactory, MailboxPolicy, MailboxStatus, MailboxUsage, Preset, Provider,
     Security, presets,

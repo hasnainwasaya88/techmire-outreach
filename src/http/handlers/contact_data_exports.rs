@@ -16,7 +16,11 @@ pub async fn show(
     let data = privacy::export_data(&contact).await?;
     let body = serde_json::to_vec_pretty(&data).map_err(|error| laravel::Error::msg(error.to_string()))?;
 
-    audit::record(&request, Entry::new("contact.data_exported", &user).on("contact", contact.id)).await?;
+    audit::record(
+        &request,
+        Entry::new("contact.data_exported", &user).on("contact", contact.id),
+    )
+    .await?;
 
     Ok(Download::new(format!("contact-{}-data.json", contact.id), body))
 }

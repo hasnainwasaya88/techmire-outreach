@@ -45,7 +45,10 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
 
     let can_create = user.can(ContactListPolicy::create, ()).await?;
 
-    Ok(inertia::render("Lists/Index", props! { lists, "canCreate" => can_create }))
+    Ok(inertia::render(
+        "Lists/Index",
+        props! { lists, "canCreate" => can_create },
+    ))
 }
 
 pub async fn store(Authenticated(user): Authenticated<User>, form: ValidRequest<NewList>) -> laravel::Result<Redirect> {
@@ -104,7 +107,9 @@ pub async fn destroy(
 
     audit::record(
         &request,
-        Entry::new("list.deleted", &user).on("contact_list", id).changes(json!({ "name": name })),
+        Entry::new("list.deleted", &user)
+            .on("contact_list", id)
+            .changes(json!({ "name": name })),
     )
     .await?;
 

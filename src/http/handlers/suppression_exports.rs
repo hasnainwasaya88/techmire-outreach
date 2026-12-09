@@ -18,19 +18,42 @@ pub async fn index(Authenticated(user): Authenticated<User>, request: Request) -
         .await?;
 
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(["value", "kind", "reason", "note", "created_at"]).map_err(|error| laravel::Error::msg(error.to_string()))?;
+    writer
+        .write_record(["value", "kind", "reason", "note", "created_at"])
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
 
     for entry in &entries {
         let value = serde_json::to_value(entry).map_err(|error| laravel::Error::msg(error.to_string()))?;
-        let text = |key: &str| value.get(key).and_then(|v| v.as_str()).map(neutralize).unwrap_or_default();
+        let text = |key: &str| {
+            value
+                .get(key)
+                .and_then(|v| v.as_str())
+                .map(neutralize)
+                .unwrap_or_default()
+        };
         writer
-            .write_record([text("value"), text("kind"), text("reason"), text("note"), text("created_at")])
+            .write_record([
+                text("value"),
+                text("kind"),
+                text("reason"),
+                text("note"),
+                text("created_at"),
+            ])
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
     }
 
-    let bytes = writer.into_inner().map_err(|error| laravel::Error::msg(error.to_string()))?;
+    let bytes = writer
+        .into_inner()
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
 
-    audit::record(&request, Entry::new("suppressions.exported", &user).changes(json!({ "count": entries.len() }))).await?;
+    audit::record(
+        &request,
+        Entry::new("suppressions.exported", &user).changes(json!({ "count": entries.len() })),
+    )
+    .await?;
 
-    Ok(Download::new(format!("suppression-list-{}.csv", laravel::time::today()), bytes))
+    Ok(Download::new(
+        format!("suppression-list-{}.csv", laravel::time::today()),
+        bytes,
+    ))
 }

@@ -51,7 +51,9 @@ pub async fn store(
     let message = if checked == 0 {
         "No unverified contacts to check.".to_owned()
     } else {
-        format!("Checked {checked} addresses: {valid} valid, {risky} risky, {invalid} invalid. Invalid ones are left out of campaigns.")
+        format!(
+            "Checked {checked} addresses: {valid} valid, {risky} risky, {invalid} invalid. Invalid ones are left out of campaigns."
+        )
     };
 
     Ok(Redirect::back().with("status", message))

@@ -43,7 +43,9 @@ pub async fn index(
         .await?;
 
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(COLUMNS).map_err(|error| laravel::Error::msg(error.to_string()))?;
+    writer
+        .write_record(COLUMNS)
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
 
     for contact in &contacts {
         let value = serde_json::to_value(contact).map_err(|error| laravel::Error::msg(error.to_string()))?;
@@ -52,10 +54,14 @@ pub async fn index(
             Some(serde_json::Value::Null) | None => String::new(),
             Some(other) => other.to_string(),
         });
-        writer.write_record(&row).map_err(|error| laravel::Error::msg(error.to_string()))?;
+        writer
+            .write_record(&row)
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
     }
 
-    let bytes = writer.into_inner().map_err(|error| laravel::Error::msg(error.to_string()))?;
+    let bytes = writer
+        .into_inner()
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
 
     audit::record(
         &request,

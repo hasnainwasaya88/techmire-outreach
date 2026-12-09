@@ -7,7 +7,6 @@ use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::{Map, Value, json};
 
-
 use crate::actions::audit::{self, Entry};
 use crate::actions::contacts::{self, ContactFilters, TagCache};
 use crate::actions::{privacy, suppression};
@@ -70,7 +69,11 @@ pub struct EditContact {
 }
 
 fn blank_to_none(value: &Option<String>) -> Option<String> {
-    value.as_deref().map(str::trim).filter(|value| !value.is_empty()).map(str::to_owned)
+    value
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
 }
 
 pub async fn index(
@@ -241,7 +244,12 @@ pub async fn update(
             .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
             .filter(|(key, value)| !key.is_empty() && !value.is_empty())
             .take(50)
-            .map(|(key, value)| (key.chars().take(64).collect(), Value::String(value.chars().take(1000).collect())))
+            .map(|(key, value)| {
+                (
+                    key.chars().take(64).collect(),
+                    Value::String(value.chars().take(1000).collect()),
+                )
+            })
             .collect();
         map
     });
@@ -312,7 +320,10 @@ pub async fn update(
             &contact,
             Some(user.id),
             "opted_out",
-            format!("Marked {} and added to the suppression list.", suppression::reason_label(reason)),
+            format!(
+                "Marked {} and added to the suppression list.",
+                suppression::reason_label(reason)
+            ),
             None,
         )
         .await?;

@@ -8,23 +8,30 @@ use serde_json::{Value, json};
 
 use crate::actions::suppression;
 use crate::models::{
-    AuditLog, Contact, ContactActivity, ContactList, Organization, Suppression, SuppressionKind, SuppressionReason,
-    Tag,
+    AuditLog, Contact, ContactActivity, ContactList, Organization, Suppression, SuppressionKind, SuppressionReason, Tag,
 };
 
 /// Everything held about one person, as one JSON document.
 pub async fn export_data(contact: &Contact) -> laravel::Result<Value> {
     let tags: Vec<String> = Tag::query()
-        .filter(Tag::id.is_in(db::table("contact_tag").select(["tag_id"]).filter(col("contact_id").eq(contact.id))))
+        .filter(
+            Tag::id.is_in(
+                db::table("contact_tag")
+                    .select(["tag_id"])
+                    .filter(col("contact_id").eq(contact.id)),
+            ),
+        )
         .pluck(Tag::name)
         .await?;
 
     let lists: Vec<String> = ContactList::query()
-        .filter(ContactList::id.is_in(
-            db::table("contact_contact_list")
-                .select(["contact_list_id"])
-                .filter(col("contact_id").eq(contact.id)),
-        ))
+        .filter(
+            ContactList::id.is_in(
+                db::table("contact_contact_list")
+                    .select(["contact_list_id"])
+                    .filter(col("contact_id").eq(contact.id)),
+            ),
+        )
         .pluck(ContactList::name)
         .await?;
 
@@ -96,7 +103,9 @@ pub async fn purge_inactive() -> laravel::Result<u64> {
             continue;
         }
 
-        let cutoff = laravel::now().minus(i64::from(organization.retention_months).months()).timestamp();
+        let cutoff = laravel::now()
+            .minus(i64::from(organization.retention_months).months())
+            .timestamp();
 
         let stale = Contact::query().filter(
             Contact::in_organization(organization.id)
@@ -107,7 +116,11 @@ pub async fn purge_inactive() -> laravel::Result<u64> {
         let count = stale.delete().await?;
 
         if count > 0 {
-            tracing::info!(organization = organization.id, count, "retention: deleted inactive contacts");
+            tracing::info!(
+                organization = organization.id,
+                count,
+                "retention: deleted inactive contacts"
+            );
         }
         deleted += count;
     }

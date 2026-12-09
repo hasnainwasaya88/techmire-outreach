@@ -3,8 +3,8 @@ use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    audit_logs, auth, contact_data_exports, contact_exports, contact_lists, contact_verifications, contacts,
-    dashboard, domain_checks, domains, import_confirmations, imports, mailbox_activation, mailbox_connection_tests,
+    audit_logs, auth, contact_data_exports, contact_exports, contact_lists, contact_verifications, contacts, dashboard,
+    domain_checks, domains, import_confirmations, imports, mailbox_activation, mailbox_connection_tests,
     mailbox_test_emails, mailboxes, passwords, sections, settings, suppression_exports, suppression_imports,
     suppressions, verification, verification_runs,
 };
@@ -62,11 +62,13 @@ pub fn routes(route: &mut Router) {
 
             route.get("/lists", contact_lists::index);
             route.post("/lists", contact_lists::store);
-            route.delete("/lists/{list}", contact_lists::destroy);
+            route.delete("/lists/{contact_list}", contact_lists::destroy);
 
             route.get("/imports", imports::index);
             route.get("/imports/create", imports::create);
-            route.post("/imports", imports::store).middleware(LimitUploads::megabytes(12));
+            route
+                .post("/imports", imports::store)
+                .middleware(LimitUploads::megabytes(12));
             route.get("/imports/{import}", imports::show);
             route.put("/imports/{import}", imports::update);
             route.post("/imports/{import}/confirmation", import_confirmations::store);

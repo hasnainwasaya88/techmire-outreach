@@ -28,7 +28,9 @@ pub async fn store(
 
     audit::record(
         &request,
-        Entry::new("import.completed", &user).on("import", import.id).changes(json!(totals)),
+        Entry::new("import.completed", &user)
+            .on("import", import.id)
+            .changes(json!(totals)),
     )
     .await?;
 
