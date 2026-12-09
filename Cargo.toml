@@ -31,6 +31,7 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "time"] }
 tracing = "0.1"
 csv = "1"
 calamine = "0.31"
+mail-parser = "1"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
 [profile.dev]

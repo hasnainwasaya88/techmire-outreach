@@ -1,3 +1,5 @@
+pub mod inbox;
+
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
