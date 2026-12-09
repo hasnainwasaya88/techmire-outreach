@@ -14,8 +14,8 @@ use laravel::url;
 
 use crate::actions::{campaigns, enrollments, inbox, mailboxes, suppression};
 use crate::models::{
-    Campaign, CampaignStatus, Contact, Direction, Enrollment, EnrollmentStatus, EventLevel, Mailbox, MailboxStatus,
-    Message, MessageStatus, Organization, SequenceStep, SuppressionKind, SuppressionReason,
+    Campaign, CampaignStatus, Contact, DelayUnit, Direction, Enrollment, EnrollmentStatus, EventLevel, Mailbox,
+    MailboxStatus, Message, MessageStatus, Organization, SequenceStep, SuppressionKind, SuppressionReason,
 };
 use crate::support::mail_provider::{self, OutgoingEmail, ProviderError};
 use crate::support::template;
@@ -536,7 +536,12 @@ async fn advance(message: &Message, sent_at: Timestamp) -> laravel::Result<()> {
 
     match next {
         Some(step) => {
-            let at = campaigns::window(&campaign).next_open(sent_at + step.delay());
+            let window = campaigns::window(&campaign);
+            let due = match step.delay_unit {
+                DelayUnit::WorkingDays => window.add_working_days(sent_at, step.delay_amount),
+                _ => sent_at + step.delay(),
+            };
+            let at = window.next_open(due);
             update!(enrollment { next_send_at: Some(at) }).await
         }
         None => enrollments::end(&mut enrollment, EnrollmentStatus::Completed, "Every step was sent.").await,

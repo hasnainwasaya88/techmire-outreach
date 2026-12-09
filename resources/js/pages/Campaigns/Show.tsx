@@ -28,7 +28,7 @@ interface Step {
     subject: string;
     body: string;
     delay_amount: number;
-    delay_unit: 'hours' | 'days';
+    delay_unit: 'hours' | 'days' | 'working_days';
     reply_in_thread: boolean;
     warnings: string[];
     preview?: { to: string; from: string; subject: string; body: string; missing: string[] };
@@ -496,8 +496,11 @@ function StepEditor({ step, editable }: { step: Step; editable: boolean }) {
                                 <select
                                     className={input}
                                     value={form.data.delay_unit}
-                                    onChange={(e) => form.setData('delay_unit', e.target.value as 'hours' | 'days')}
+                                    onChange={(e) =>
+                                        form.setData('delay_unit', e.target.value as 'hours' | 'days' | 'working_days')
+                                    }
                                 >
+                                    <option value="working_days">working days</option>
                                     <option value="days">days</option>
                                     <option value="hours">hours</option>
                                 </select>

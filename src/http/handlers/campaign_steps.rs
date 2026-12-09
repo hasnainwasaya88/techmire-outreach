@@ -99,7 +99,7 @@ pub async fn update(
         delay_amount: form.delay_amount,
         delay_unit: form.delay_unit,
         delay_days: match form.delay_unit {
-            DelayUnit::Days => form.delay_amount,
+            DelayUnit::Days | DelayUnit::WorkingDays => form.delay_amount,
             DelayUnit::Hours => 0,
         },
         reply_in_thread: threaded,

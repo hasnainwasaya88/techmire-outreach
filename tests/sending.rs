@@ -576,3 +576,15 @@ async fn admins_set_the_footer_address_in_settings(app: Application) -> laravel:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn working_day_delays_skip_days_the_campaign_does_not_send(_app: Application) -> laravel::Result<()> {
+    use app::support::sending_window::Window;
+
+    let window = Window::new("Europe/London", vec![1, 2, 3, 4, 5], "09:00", "16:00");
+    // Thursday 10 Dec 2026, 10:00 London: 3 working days later is Tuesday 15 Dec, 10:00.
+    let thursday: Timestamp = "2026-12-10T10:00:00Z".parse().expect("time");
+    let due = window.add_working_days(thursday, 3);
+    assert_eq!(due, "2026-12-15T10:00:00Z".parse::<Timestamp>().expect("time"));
+    Ok(())
+}

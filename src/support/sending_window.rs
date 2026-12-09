@@ -66,6 +66,28 @@ impl Window {
         at
     }
 
+    /// `days` sending days after `at`, at the same time of day. Without working days it
+    /// counts calendar days.
+    pub fn add_working_days(&self, at: Timestamp, days: i32) -> Timestamp {
+        let Ok(zoned) = at.in_tz(&self.timezone) else {
+            return at + (i64::from(days.max(0)) * 24).hours();
+        };
+        let mut date = zoned.date();
+        let mut left = days.max(0);
+        let mut guard = 0;
+        while left > 0 && guard < 400 {
+            date = date.tomorrow().unwrap_or(date);
+            guard += 1;
+            if self.days.is_empty() || self.sends_on(date) {
+                left -= 1;
+            }
+        }
+        date.to_datetime(zoned.time())
+            .in_tz(&self.timezone)
+            .map(|moment| moment.timestamp())
+            .unwrap_or(at)
+    }
+
     pub fn is_open(&self, at: Timestamp) -> bool {
         self.next_open(at) == at
     }

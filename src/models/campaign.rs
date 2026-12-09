@@ -178,6 +178,8 @@ pub enum DelayUnit {
     Hours,
     #[default]
     Days,
+    /// Days the campaign sends on (its working days), skipping the rest.
+    WorkingDays,
 }
 
 #[model]
@@ -208,7 +210,7 @@ impl SequenceStep {
         match self.delay_unit {
             DelayUnit::Hours => amount.hours(),
             // Timestamps only take fixed units, so a day is 24 hours.
-            DelayUnit::Days => (amount * 24).hours(),
+            DelayUnit::Days | DelayUnit::WorkingDays => (amount * 24).hours(),
         }
     }
 }
