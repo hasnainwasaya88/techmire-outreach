@@ -16,7 +16,7 @@ const navigation = [
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const { auth, status } = page.props;
+    const { auth, status, error } = page.props;
     const canViewAudit = auth.abilities?.includes('audit.view');
     const items = canViewAudit ? [...navigation, { label: 'Audit log', href: '/audit-logs' }] : navigation;
 
@@ -59,6 +59,7 @@ export default function AppLayout({ title, children }: { title: string; children
             <main className="flex-1 p-8">
                 <h1 className="mb-6 text-2xl font-semibold">{title}</h1>
                 {status && <div className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-700">{status}</div>}
+                {error && <div className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
                 {children}
             </main>
         </div>
