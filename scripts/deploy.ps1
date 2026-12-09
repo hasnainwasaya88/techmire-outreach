@@ -1,6 +1,7 @@
 # Builds a new release while the current one keeps serving, then swaps it in.
 # Downtime is the few seconds between stopping the old program and run-public.ps1 starting the new one.
-$ErrorActionPreference = "Stop"
+# Native tools write progress to stderr, so failures are detected by exit code.
+$ErrorActionPreference = "Continue"
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $runtime = Join-Path $root "runtime"
 New-Item -ItemType Directory -Force $runtime | Out-Null

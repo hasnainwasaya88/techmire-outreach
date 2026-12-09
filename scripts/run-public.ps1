@@ -64,7 +64,7 @@ while ($true) {
             $web = Start-Piece "app" $app @("serve")
         }
         if (-not (Test-Running $worker)) {
-            $worker = Start-Piece "worker" $app @("queue:work")
+            $worker = Start-Piece "worker" $app @("queue:work", "--concurrency=4")
         }
         if ((Get-Date) - $lastSchedule -ge [timespan]::FromMinutes(1)) {
             $lastSchedule = Get-Date
