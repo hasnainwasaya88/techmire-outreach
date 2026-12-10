@@ -1,15 +1,13 @@
 //! An admin sends a teammate their welcome email: the app's link, their login, and a one-time
-//! set-password link. It goes from the teammate's own connected mailbox to that same address.
-
-use std::sync::{Arc, Mutex};
+//! set-password link. It goes to the teammate's address from their own connected mailbox (or an
+//! admin's, if they have none).
 
 use laravel::auth::Passwords;
 use laravel::prelude::*;
 
 use crate::actions::audit::{self, Entry};
-use crate::http::handlers::passwords;
-use crate::models::{Mailbox, Membership, OrganizationSettingsPolicy, User};
-use crate::support::mail_provider::{self, OutgoingEmail};
+use crate::actions::password_emails::{self, Sent};
+use crate::models::{Membership, OrganizationSettingsPolicy, User};
 use crate::support::tenancy;
 
 pub fn body(first_name: &str, email: &str, set_password_url: &str) -> String {
@@ -47,49 +45,33 @@ pub async fn store(
         laravel::abort!(404);
     }
 
-    let mailbox = Mailbox::query()
-        .filter(Mailbox::in_organization(organization_id) & Mailbox::email.eq(&member.email))
-        .first()
-        .await?;
-    let Some(mailbox) = mailbox.filter(Mailbox::is_eligible) else {
+    let Some(mailbox) = password_emails::sender_for(&member).await? else {
         return Ok(Redirect::back().with(
             "error",
-            format!("{} has no connected mailbox to send from.", member.email),
+            format!(
+                "Neither {} nor an admin has a connected mailbox to send from.",
+                member.email
+            ),
         ));
     };
 
-    let first_name = member.name.split_whitespace().next().unwrap_or("there").to_owned();
-    let response: Arc<Mutex<Option<String>>> = Arc::default();
-    let result = {
-        let response = response.clone();
-        let mailbox = mailbox.clone();
-        let email = member.email.clone();
-        passwords
-            .send_reset_link_with(&member.email, async move |user: User, token: String| {
-                let url = route!(passwords::show_reset_password, token = &token, email = &email)?;
-                let message = OutgoingEmail {
-                    to: user.email.clone(),
-                    subject: "Your access to Techmire Outreach".to_owned(),
-                    text: body(&first_name, &user.email, &url),
-                    ..Default::default()
-                };
-                let reply = mail_provider::send_from(&mailbox, &message)
-                    .await
-                    .map_err(|error| laravel::Error::msg(format!("Sending failed: {error}")))?;
-                *response.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(reply);
-                Ok(())
-            })
-            .await
-    };
-    let reply = response.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+    let first_name = password_emails::first_name(&member);
+    let login = member.email.clone();
+    let result = password_emails::send(&passwords, &member, mailbox, move |url| {
+        (
+            "Your access to Techmire Outreach".to_owned(),
+            body(&first_name, &login, url),
+        )
+    })
+    .await;
 
-    let status = match (&result, reply) {
-        (Ok(()), Some(reply)) => format!("Access email sent to {}: {reply}", member.email),
-        (Ok(()), None) => format!(
+    let status = match &result {
+        Ok(Sent::Accepted(reply)) => format!("Access email sent to {}: {reply}", member.email),
+        Ok(Sent::TooSoon) => format!(
             "{} was sent a link less than a minute ago; try again shortly.",
             member.email
         ),
-        (Err(error), _) => format!("Couldn't send to {}: {error}", member.email),
+        Err(error) => format!("Couldn't send to {}: {error}", member.email),
     };
     audit::record(
         &request,

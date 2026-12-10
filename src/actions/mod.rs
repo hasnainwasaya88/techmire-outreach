@@ -7,6 +7,7 @@ pub mod imports;
 pub mod inbox;
 pub mod mailboxes;
 pub mod onboarding;
+pub mod password_emails;
 pub mod privacy;
 pub mod sending;
 pub mod suppression;
