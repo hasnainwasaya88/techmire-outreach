@@ -1,6 +1,6 @@
 [Unit]
 Description=Techmire Outreach web app
-After=network-online.target mariadb.service
+After=network-online.target mysqld.service mariadb.service
 Wants=network-online.target
 
 [Service]
