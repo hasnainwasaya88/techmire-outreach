@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly database backup, kept 14 days. Cron: 0 2 * * * /opt/techmire/current/deploy/backup.sh
+# Nightly database backup, kept 14 days. Cron: 0 2 * * * /opt/techmire/src/deploy/backup.sh
 set -euo pipefail
 dir=/opt/techmire/backups
 mkdir -p "$dir"
