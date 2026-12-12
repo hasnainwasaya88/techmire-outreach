@@ -14,6 +14,10 @@ $logs = Join-Path $root "storage\logs"
 $runtime = Join-Path $root "runtime"
 $app = Join-Path $runtime "techmire-outreach.exe"
 $ngrok = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ngrok.exe"
+# The ngrok authtoken lives outside AppData: a config written from inside a packaged app (such
+# as the Claude desktop app) lands in that app's private copy of AppData, which ngrok started
+# at logon can't see. Kept outside the repository, never committed.
+$ngrokConfig = Join-Path (Split-Path $root) "ngrok\ngrok.yml"
 New-Item -ItemType Directory -Force $logs, $runtime | Out-Null
 
 # One supervisor at a time.
@@ -76,7 +80,9 @@ while ($true) {
 
     if (-not (Test-Running $tunnel)) {
         Write-Log "starting ngrok tunnel https://$Domain"
-        $tunnel = Start-Process $ngrok -ArgumentList "http", "--url=https://$Domain", "$Port", "--log", "stdout" `
+        $ngrokArguments = @("http", "--url=https://$Domain", "$Port", "--log", "stdout")
+        if (Test-Path $ngrokConfig) { $ngrokArguments += @("--config", "`"$ngrokConfig`"") }
+        $tunnel = Start-Process $ngrok -ArgumentList $ngrokArguments `
             -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs "ngrok.log")
     }
 
