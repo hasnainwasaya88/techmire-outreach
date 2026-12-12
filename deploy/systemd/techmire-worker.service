@@ -1,0 +1,15 @@
+[Unit]
+Description=Techmire Outreach queue worker
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=techmire
+WorkingDirectory=/opt/techmire/current
+EnvironmentFile=/opt/techmire/shared/.env
+ExecStart=/opt/techmire/current/techmire-outreach queue:work --concurrency=4
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
