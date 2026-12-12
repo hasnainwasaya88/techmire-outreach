@@ -4,7 +4,8 @@ After=mariadb.service
 
 [Service]
 Type=oneshot
-User=techmire
+User=root
+Group=root
 WorkingDirectory=/opt/techmire/current
 EnvironmentFile=/opt/techmire/shared/.env
 ExecStart=/opt/techmire/current/techmire-outreach schedule:run

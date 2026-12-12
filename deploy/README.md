@@ -13,4 +13,4 @@ The full step-by-step plan (server prep, data move, cutover) is in the "Move Tec
 | `backup.sh` | nightly cron at 02:00 |
 
 Layout: `/opt/techmire/{src,releases,current,shared/{.env,storage},backups}`.
-The `techmire` user needs passwordless sudo for `systemctl restart techmire-web techmire-worker` only.
+Everything runs as root (Hasnain's choice). Database: `sql_outreach_techmiresolutions_com`; backup login in `/root/.my.cnf`.

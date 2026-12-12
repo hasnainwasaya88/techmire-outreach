@@ -4,7 +4,8 @@ After=network-online.target mysqld.service mariadb.service
 Wants=network-online.target
 
 [Service]
-User=techmire
+User=root
+Group=root
 WorkingDirectory=/opt/techmire/current
 EnvironmentFile=/opt/techmire/shared/.env
 ExecStart=/opt/techmire/current/techmire-outreach serve

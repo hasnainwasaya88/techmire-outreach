@@ -3,5 +3,5 @@
 set -euo pipefail
 dir=/opt/techmire/backups
 mkdir -p "$dir"
-mariadb-dump --single-transaction --routines techmire_outreach | gzip > "$dir/techmire-$(date +%F).sql.gz"
+mariadb-dump --defaults-file=/root/.my.cnf --single-transaction --routines sql_outreach_techmiresolutions_com | gzip > "$dir/techmire-$(date +%F).sql.gz"
 find "$dir" -name 'techmire-*.sql.gz' -mtime +14 -delete
