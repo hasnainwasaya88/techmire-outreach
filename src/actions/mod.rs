@@ -11,3 +11,4 @@ pub mod password_emails;
 pub mod privacy;
 pub mod sending;
 pub mod suppression;
+pub mod unsubscribe_links;

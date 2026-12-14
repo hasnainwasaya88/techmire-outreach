@@ -1,5 +1,6 @@
 mod check_inbox;
 mod inspire;
+mod refresh_unsubscribe_links;
 mod test_reply;
 
 use laravel::schedule::{self, Schedule};

@@ -656,3 +656,100 @@ async fn without_the_flag_reviewing_does_not_launch(app: Application) -> laravel
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn queued_emails_get_unsubscribe_links_for_the_current_address(app: Application) -> laravel::Result<()> {
+    use app::actions::unsubscribe_links;
+    use app::support::signed_urls;
+
+    app.travel_to(monday_morning());
+    let mut setup = setup(2, 1, 0).await?;
+    launched(&mut setup).await?;
+    // The limit lets one go out; the other waits, rendered.
+    assert_eq!(sending::tick().await?.sent, 1);
+
+    // Both were written while the app lived at an old tunnel address.
+    let old = "https://old-tunnel.example";
+    let mut messages = outbound(setup.campaign.id).await?;
+    for message in &mut messages {
+        let token = message.unsubscribe_token.clone().expect("token");
+        let current = sending::unsubscribe_url(&token)?;
+        let legacy = signed_urls::sign_for(old, &format!("/u/{token}"))?;
+        let body = message.body.clone().unwrap_or_default().replace(&current, &legacy);
+        assert!(body.contains(old));
+        update!(message { body: Some(body) }).await?;
+    }
+    let sent = messages.iter().find(|m| m.status == MessageStatus::Sent).expect("sent");
+    let waiting = messages
+        .iter()
+        .find(|m| m.status != MessageStatus::Sent)
+        .expect("waiting");
+
+    // A link signed for the old address isn't valid here unless that address is listed as legacy.
+    let legacy_link = signed_urls::sign_for(
+        old,
+        &format!("/u/{}", waiting.unsubscribe_token.clone().expect("token")),
+    )?;
+    let path = legacy_link.trim_start_matches(old);
+    app.get(path).await.assert_forbidden();
+    let (path_only, query) = path.split_once('?').expect("query");
+    assert!(signed_urls::valid_for_any(&[old.to_owned()], path_only, Some(query)));
+    assert!(!signed_urls::valid_for_any(
+        &["https://elsewhere.example".to_owned()],
+        path_only,
+        Some(query)
+    ));
+
+    // A dry run counts without saving.
+    let dry = unsubscribe_links::refresh(true).await?;
+    assert!(dry.changed >= 1);
+    assert!(
+        Message::find_or_fail(waiting.id)
+            .await?
+            .body
+            .unwrap_or_default()
+            .contains(old)
+    );
+
+    unsubscribe_links::refresh(false).await?;
+    let token = waiting.unsubscribe_token.clone().expect("token");
+    let body = Message::find_or_fail(waiting.id).await?.body.unwrap_or_default();
+    assert!(!body.contains(old));
+    assert!(body.contains(&sending::unsubscribe_url(&token)?));
+    assert!(body.contains("\nNot the right person, or rather not hear from us? Unsubscribe: "));
+    // What was already sent is left as it went out.
+    assert!(
+        Message::find_or_fail(sent.id)
+            .await?
+            .body
+            .unwrap_or_default()
+            .contains(old)
+    );
+
+    // The new link works, and a second run has nothing to do for this message.
+    let link = sending::unsubscribe_url(&token)?;
+    let new_path = &link[link.find("/u/").expect("path")..];
+    app.get(new_path).await.assert_ok();
+    unsubscribe_links::refresh(false).await?;
+    assert_eq!(Message::find_or_fail(waiting.id).await?.body.unwrap_or_default(), body);
+
+    Ok(())
+}
+
+#[test]
+fn replace_link_swaps_only_the_unsubscribe_url() {
+    use app::actions::unsubscribe_links::replace_link;
+    let body = "Hello\n\n--\nTechmire Solutions\nUnsubscribe: https://old.example/u/abc?signature=1f\nBye";
+    assert_eq!(
+        replace_link(body, "abc", "https://new.example/u/abc?signature=2e").as_deref(),
+        Some("Hello\n\n--\nTechmire Solutions\nUnsubscribe: https://new.example/u/abc?signature=2e\nBye")
+    );
+    assert_eq!(
+        replace_link(body, "zzz", "https://new.example/u/zzz?signature=2e"),
+        None
+    );
+    assert_eq!(
+        replace_link(body, "abc", "https://old.example/u/abc?signature=1f"),
+        None
+    );
+}

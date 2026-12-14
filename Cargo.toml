@@ -11,6 +11,8 @@ name = "app"
 
 [dependencies]
 laravel-rust = { version = "0.3", features = ["database-mysql", "redis"] }
+# The signed-URL checker, to accept unsubscribe links signed for an earlier APP_URL.
+laravel_http = { package = "laravel-rust-http", version = "0.3" }
 async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
 futures-util = "0.3"
 hickory-resolver = "0.26"

@@ -3887,6 +3887,7 @@ dependencies = [
  "futures-util",
  "hickory-resolver",
  "laravel-rust",
+ "laravel-rust-http",
  "lettre",
  "mail-parser",
  "mimalloc",
