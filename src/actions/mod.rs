@@ -12,3 +12,4 @@ pub mod privacy;
 pub mod sending;
 pub mod suppression;
 pub mod unsubscribe_links;
+pub mod verification_imports;

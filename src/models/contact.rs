@@ -114,6 +114,16 @@ impl Contact {
         Contact::status.eq(ContactStatus::Active) & Contact::verification_status.ne(VerificationStatus::Invalid)
     }
 
+    /// Whether the email check allows a campaign to email this address: valid only, or risky
+    /// (catch-all) too when the campaign says so. Unverified and invalid never.
+    pub fn verification_allows(&self, include_risky: bool) -> bool {
+        match self.verification_status {
+            VerificationStatus::Valid => true,
+            VerificationStatus::Risky => include_risky,
+            VerificationStatus::Unverified | VerificationStatus::Invalid => false,
+        }
+    }
+
     pub fn domain(&self) -> &str {
         self.email.rsplit_once('@').map_or("", |(_, domain)| domain)
     }

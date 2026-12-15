@@ -20,6 +20,7 @@ interface Campaign {
     stop_on_reply: boolean;
     reviewed_at: string | null;
     launch_when_reviewed: boolean;
+    include_risky: boolean;
     paused_reason: string | null;
 }
 
@@ -52,7 +53,13 @@ interface Props {
     variables: string[];
     templates: { id: number; name: string; category: string }[];
     checklist: Check[];
-    audience: { ready: number; in_lists: number; suppressed_or_invalid: number; in_other_campaign: number };
+    audience: {
+        ready: number;
+        in_lists: number;
+        suppressed_or_invalid: number;
+        in_other_campaign: number;
+        not_verified_valid: number;
+    };
     reviewer: string | null;
     report: {
         enrollments: Record<string, number>;
@@ -85,7 +92,14 @@ interface Props {
         next_send_at: string | null;
         ended_reason: string | null;
     }[];
-    can: { update: boolean; launch: boolean; review: boolean; delete: boolean; auto_launch: boolean };
+    can: {
+        update: boolean;
+        launch: boolean;
+        review: boolean;
+        delete: boolean;
+        auto_launch: boolean;
+        include_risky: boolean;
+    };
 }
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -234,7 +248,39 @@ export default function Show(props: Props) {
                     <div className="mt-4 rounded-md bg-slate-50 p-3 text-xs text-slate-600">
                         {props.audience.in_lists} contacts in the chosen lists: <strong>{props.audience.ready}</strong>{' '}
                         ready to enroll, {props.audience.suppressed_or_invalid} suppressed or invalid,{' '}
-                        {props.audience.in_other_campaign} already in another live campaign.
+                        {props.audience.in_other_campaign} already in another live campaign,{' '}
+                        <strong>{props.audience.not_verified_valid}</strong> not verified valid (left out).
+                    </div>
+                    <div className="mt-3 text-xs text-slate-600">
+                        {campaign.include_risky
+                            ? 'Emails valid and risky (catch-all) addresses.'
+                            : 'Emails only addresses whose email check is valid. Risky, unverified and invalid ones are left out, and their queued emails are cancelled.'}
+                        {can.include_risky && (
+                            <button
+                                className="mt-2 block rounded-md bg-white px-2 py-1 font-medium ring-1 ring-slate-300"
+                                onClick={() =>
+                                    confirmThen(
+                                        campaign.include_risky
+                                            ? 'Email valid addresses only from now on?'
+                                            : 'Also email risky (catch-all) addresses? Their servers accept everything, so some of these emails will bounce later or never reach a person.',
+                                        () =>
+                                            campaign.include_risky
+                                                ? router.delete(`/campaigns/${campaign.id}/risky-addresses`, {
+                                                      preserveScroll: true,
+                                                  })
+                                                : router.post(
+                                                      `/campaigns/${campaign.id}/risky-addresses`,
+                                                      {},
+                                                      { preserveScroll: true },
+                                                  ),
+                                    )
+                                }
+                            >
+                                {campaign.include_risky
+                                    ? 'Valid addresses only'
+                                    : 'Also send to risky (catch-all) addresses'}
+                            </button>
+                        )}
                     </div>
                 </section>
                 <div className="lg:col-span-2">

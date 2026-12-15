@@ -88,6 +88,9 @@ pub struct Campaign {
     /// Set by an admin: marking it reviewed launches it, if every other check passes.
     #[default]
     pub launch_when_reviewed: bool,
+    /// An admin's choice to also email risky (catch-all) addresses. Off: valid addresses only.
+    #[default]
+    pub include_risky: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

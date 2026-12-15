@@ -409,7 +409,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, campaign: Campaign) 
             "checklist" => checklist,
             "audience" => json!({ "ready": audience.ready.len(), "in_lists": audience.in_lists,
                                    "suppressed_or_invalid": audience.suppressed_or_invalid,
-                                   "in_other_campaign": audience.in_other_campaign }),
+                                   "in_other_campaign": audience.in_other_campaign,
+                                   "not_verified_valid": audience.not_verified_valid }),
             "reviewer" => reviewer,
             "report" => json!({ "enrollments": by_enrollment, "messages": by_message, "per_day": per_day }),
             "problems" => problems,
@@ -421,6 +422,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, campaign: Campaign) 
                 "review": user.can(CampaignPolicy::review, &campaign).await?,
                 "delete": user.can(CampaignPolicy::delete, &campaign).await?,
                 "auto_launch": user.can(OrganizationSettingsPolicy::update, ()).await?,
+                "include_risky": user.can(OrganizationSettingsPolicy::update, ()).await?,
             }),
         },
     ))

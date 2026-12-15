@@ -4,7 +4,7 @@ use app::actions::{campaigns, sending, suppression};
 use app::models::{
     Campaign, CampaignStatus, Contact, ContactList, ContactStatus, DelayUnit, Enrollment, EnrollmentStatus, Mailbox,
     MailboxStatus, Message, MessageStatus, Organization, Role, SequenceStep, Suppression, SuppressionKind,
-    SuppressionReason, User,
+    SuppressionReason, User, VerificationStatus,
 };
 use app::support::mail_provider::{self, ErrorKind, ProviderError};
 use laravel::model::{create, update};
@@ -61,6 +61,7 @@ async fn setup(contacts: usize, daily_limit: i32, gap_seconds: i32) -> laravel::
             organization_id: organization.id,
             email: format!("head{n}.{}@school{n}.sch.uk", organization.id),
             first_name: Some(format!("Head{n}")),
+            verification_status: VerificationStatus::Valid,
         })
         .await?;
         list.contacts().attach(&contact).await?;
@@ -752,4 +753,84 @@ fn replace_link_swaps_only_the_unsubscribe_url() {
         replace_link(body, "abc", "https://old.example/u/abc?signature=1f"),
         None
     );
+}
+
+#[laravel::test]
+async fn only_verified_valid_addresses_are_emailed(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let mut setup = setup(4, 50, 0).await?;
+    // 0 valid, 1 risky (catch-all), 2 never checked; 3 valid until it turns risky after launch.
+    for (index, status) in [(1, VerificationStatus::Risky), (2, VerificationStatus::Unverified)] {
+        let mut contact = setup.contacts[index].clone();
+        update!(contact {
+            verification_status: status
+        })
+        .await?;
+    }
+
+    let audience = campaigns::audience(&setup.campaign).await?;
+    assert_eq!(audience.ready.len(), 2);
+    assert_eq!(audience.not_verified_valid, 2);
+
+    launched(&mut setup).await?;
+    let mut turned = setup.contacts[3].clone();
+    update!(turned {
+        verification_status: VerificationStatus::Risky
+    })
+    .await?;
+
+    assert_eq!(sending::tick().await?.sent, 1);
+    let sent = mail_provider::fake::sent(&setup.mailbox.email);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].to, setup.contacts[0].email);
+    // The email queued before its address turned risky is cancelled, saying why.
+    let cancelled = Message::first_where(Message::contact_id.eq(turned.id))
+        .await?
+        .expect("queued email");
+    assert_eq!(cancelled.status, MessageStatus::Cancelled);
+    assert_eq!(cancelled.last_error.as_deref(), Some("Email check is not valid."));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_can_let_a_campaign_email_risky_addresses(app: Application) -> laravel::Result<()> {
+    app.travel_to(monday_morning());
+    let setup = setup(2, 50, 0).await?;
+    let mut risky = setup.contacts[1].clone();
+    update!(risky {
+        verification_status: VerificationStatus::Risky
+    })
+    .await?;
+    let admin = common::member(&setup.organization, Role::OrgAdmin).await?;
+    let url = format!("/campaigns/{}", setup.campaign.id);
+
+    app.post(format!("{url}/risky-addresses"))
+        .acting_as(&setup.owner)
+        .await
+        .assert_forbidden();
+    app.post(format!("{url}/risky-addresses"))
+        .acting_as(&admin)
+        .from(&url)
+        .await
+        .assert_redirect();
+    let campaign = Campaign::find_or_fail(setup.campaign.id).await?;
+    assert!(campaign.include_risky);
+    assert!(
+        app::models::AuditLog::first_where(app::models::AuditLog::action.eq("campaign.include_risky"))
+            .await?
+            .is_some()
+    );
+    let audience = campaigns::audience(&campaign).await?;
+    assert_eq!((audience.ready.len(), audience.not_verified_valid), (2, 0));
+
+    app.delete(format!("{url}/risky-addresses"))
+        .acting_as(&admin)
+        .from(&url)
+        .await
+        .assert_redirect();
+    let campaign = Campaign::find_or_fail(setup.campaign.id).await?;
+    assert!(!campaign.include_risky);
+    assert_eq!(campaigns::audience(&campaign).await?.not_verified_valid, 1);
+    Ok(())
 }

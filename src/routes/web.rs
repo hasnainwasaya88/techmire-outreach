@@ -4,11 +4,12 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     audit_logs, auth, campaign_auto_launches, campaign_enrollments, campaign_launches, campaign_reviews,
-    campaign_steps, campaigns, contact_data_exports, contact_exports, contact_list_members, contact_lists,
-    contact_verifications, contacts, conversation_replies, conversations, dashboard, domain_checks, domains,
-    import_confirmations, imports, inbox_message_categories, inbox_syncs, mailbox_activation, mailbox_connection_tests,
-    mailbox_test_emails, mailboxes, member_access_emails, passwords, sending_pauses, settings, suppression_exports,
-    suppression_imports, suppressions, templates, unsubscribe, verification, verification_runs,
+    campaign_risky_addresses, campaign_steps, campaigns, contact_data_exports, contact_exports, contact_list_members,
+    contact_lists, contact_verifications, contacts, conversation_replies, conversations, dashboard, domain_checks,
+    domains, import_confirmations, imports, inbox_message_categories, inbox_syncs, mailbox_activation,
+    mailbox_connection_tests, mailbox_test_emails, mailboxes, member_access_emails, passwords, sending_pauses,
+    settings, suppression_exports, suppression_imports, suppressions, templates, unsubscribe, verification,
+    verification_imports, verification_runs,
 };
 
 pub fn routes(route: &mut Router) {
@@ -63,6 +64,7 @@ pub fn routes(route: &mut Router) {
             route
                 .post("/contacts/verification-runs", verification_runs::store)
                 .middleware(Throttle::per_minute(6).bucket("verification-runs"));
+            route.post("/contacts/verification-imports", verification_imports::store);
             route.get("/contacts/{contact}", contacts::show);
             route.get("/contacts/{contact}/data-export", contact_data_exports::show);
             route
@@ -134,6 +136,11 @@ pub fn routes(route: &mut Router) {
             route.post("/campaigns/{campaign}/review", campaign_reviews::store);
             route.post("/campaigns/{campaign}/auto-launch", campaign_auto_launches::store);
             route.delete("/campaigns/{campaign}/auto-launch", campaign_auto_launches::destroy);
+            route.post("/campaigns/{campaign}/risky-addresses", campaign_risky_addresses::store);
+            route.delete(
+                "/campaigns/{campaign}/risky-addresses",
+                campaign_risky_addresses::destroy,
+            );
             route.delete("/campaigns/{campaign}/review", campaign_reviews::destroy);
             route.post("/campaigns/{campaign}/launch", campaign_launches::store);
             route.put("/campaigns/{campaign}/launch", campaign_launches::update);

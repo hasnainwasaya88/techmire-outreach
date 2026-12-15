@@ -60,6 +60,8 @@ pub struct Audience {
     pub suppressed_or_invalid: usize,
     /// Already in another active campaign: one campaign at a time per contact.
     pub in_other_campaign: usize,
+    /// The email check isn't valid (unverified, or risky unless the campaign allows risky).
+    pub not_verified_valid: usize,
 }
 
 /// Who launching (or re-checking) the campaign would enroll from its lists.
@@ -113,6 +115,8 @@ pub async fn audience(campaign: &Campaign) -> laravel::Result<Audience> {
                 && !suppressed.contains(&contact.email);
             if !sendable {
                 audience.suppressed_or_invalid += 1;
+            } else if !contact.verification_allows(campaign.include_risky) {
+                audience.not_verified_valid += 1;
             } else if busy.contains(&contact.id) {
                 audience.in_other_campaign += 1;
             } else {

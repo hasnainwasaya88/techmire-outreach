@@ -415,6 +415,9 @@ async fn claim(message_id: u64) -> laravel::Result<Claim> {
         if !suppression::can_contact(&contact).await? {
             return Ok(Claim::Cancel("The contact is suppressed or unsubscribed."));
         }
+        if !contact.verification_allows(campaign.include_risky) {
+            return Ok(Claim::Cancel("Email check is not valid."));
+        }
 
         let now = laravel::now().timestamp();
         let window = campaigns::window(&campaign);

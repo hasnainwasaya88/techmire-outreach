@@ -31,6 +31,7 @@ function queryString(filters: Partial<ContactFilters>): string {
 
 export default function Index({ contacts, filters, tags, lists, countries, industries, can }: Props) {
     const [adding, setAdding] = useState(false);
+    const [importingResults, setImportingResults] = useState(false);
     const [listName, setListName] = useState('');
     const [selected, setSelected] = useState<number[]>([]);
     const [targetList, setTargetList] = useState('');
@@ -104,6 +105,13 @@ export default function Index({ contacts, filters, tags, lists, countries, indus
                         >
                             Verify unverified
                         </button>
+                        <button
+                            onClick={() => setImportingResults(!importingResults)}
+                            className="rounded-md bg-white px-4 py-2 text-sm font-medium ring-1 ring-slate-300"
+                            title="Upload the results file from Email Awesome, ZeroBounce, NeverBounce or MillionVerifier."
+                        >
+                            Import verification results
+                        </button>
                     </>
                 )}
                 {can.export && (
@@ -115,6 +123,54 @@ export default function Index({ contacts, filters, tags, lists, countries, indus
                     </a>
                 )}
             </div>
+
+            {importingResults && can.create && (
+                <Form
+                    action="/contacts/verification-imports"
+                    method="post"
+                    resetOnSuccess
+                    onSuccess={() => setImportingResults(false)}
+                    className="mb-6 grid grid-cols-1 gap-3 rounded-lg bg-white p-4 ring-1 ring-slate-200 sm:grid-cols-4"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <p className="text-sm text-slate-600 sm:col-span-4">
+                                Upload the full results file from your email checker (CSV or Excel). Each address in the
+                                file updates the matching contact's email check: valid, invalid, or risky (catch-all,
+                                unknown). Addresses that aren't in your contacts are ignored; nothing is created.
+                                Campaigns only email addresses that are valid.
+                            </p>
+                            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+                                <span className="font-medium">Results file</span>
+                                <input type="file" name="file" accept=".csv,.txt,.xlsx" />
+                                {errors.file && <span className="text-xs text-red-600">{errors.file}</span>}
+                            </label>
+                            <Field label="Checker" name="source" defaultValue="Email Awesome" error={errors.source} />
+                            <div />
+                            <Field
+                                label="Email column (if not found)"
+                                name="email_column"
+                                placeholder="e.g. Email"
+                                error={errors.email_column}
+                            />
+                            <Field
+                                label="Result column (if not found)"
+                                name="result_column"
+                                placeholder="e.g. Validation Result"
+                                error={errors.result_column}
+                            />
+                            <div className="flex items-end sm:col-span-2">
+                                <button
+                                    disabled={processing}
+                                    className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                                >
+                                    {processing ? 'Importing…' : 'Import results'}
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
 
             {adding && can.create && (
                 <Form
