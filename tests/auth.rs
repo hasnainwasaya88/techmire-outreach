@@ -222,3 +222,33 @@ async fn registration_can_be_closed(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+/// Behind a reverse proxy that terminates TLS but doesn't send X-Forwarded-Proto, the app sees
+/// plain http. Redirects must still stay on https when APP_URL is https, or browsers block them
+/// and logins and forms seem to hang.
+#[test]
+fn redirects_stay_on_https_behind_a_proxy_that_does_not_say_so() {
+    use app::http::middleware::secure_location;
+    let app_url = "https://outreach.techmiresolutions.com";
+    let fixed = |location| secure_location(location, app_url);
+
+    assert_eq!(
+        fixed("http://outreach.techmiresolutions.com/login").as_deref(),
+        Some("https://outreach.techmiresolutions.com/login")
+    );
+    assert_eq!(
+        fixed("http://outreach.techmiresolutions.com/contacts?page=2").as_deref(),
+        Some("https://outreach.techmiresolutions.com/contacts?page=2")
+    );
+    assert_eq!(
+        fixed("http://outreach.techmiresolutions.com").as_deref(),
+        Some("https://outreach.techmiresolutions.com")
+    );
+    // Already https, relative, another site, or a look-alike host: left alone.
+    assert_eq!(fixed("https://outreach.techmiresolutions.com/login"), None);
+    assert_eq!(fixed("/dashboard"), None);
+    assert_eq!(fixed("http://example.com/x"), None);
+    assert_eq!(fixed("http://outreach.techmiresolutions.com.evil.example/x"), None);
+    // An http app leaves everything alone.
+    assert_eq!(secure_location("http://localhost/login", "http://localhost"), None);
+}

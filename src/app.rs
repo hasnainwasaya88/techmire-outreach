@@ -1,7 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, secure_redirects};
 use crate::models::User;
 use crate::routes;
 
@@ -26,8 +26,8 @@ pub fn configure() -> ApplicationBuilder {
             // visitor's address and https scheme in X-Forwarded-* headers.
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                web.prepend(secure_redirects)
+                    .append(inertia::middleware(HandleInertiaRequests));
             });
         })
 }
