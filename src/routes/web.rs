@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     audit_logs, auth, campaign_auto_launches, campaign_enrollments, campaign_launches, campaign_reviews,
     campaign_risky_addresses, campaign_steps, campaigns, contact_data_exports, contact_exports, contact_list_members,
-    contact_lists, contact_verifications, contacts, conversation_replies, conversations, dashboard, domain_checks,
-    domains, import_confirmations, imports, inbox_message_categories, inbox_syncs, mailbox_activation,
+    contact_lists, contact_verifications, contacts, conversation_replies, conversations, daily_summaries, dashboard,
+    domain_checks, domains, import_confirmations, imports, inbox_message_categories, inbox_syncs, mailbox_activation,
     mailbox_connection_tests, mailbox_test_emails, mailboxes, member_access_emails, passwords, sending_pauses,
     settings, suppression_exports, suppression_imports, suppressions, templates, unsubscribe, verification,
     verification_imports, verification_runs,
@@ -57,6 +57,7 @@ pub fn routes(route: &mut Router) {
         .middleware(RequireVerifiedEmail)
         .group(|route| {
             route.get("/dashboard", dashboard::show);
+            route.get("/summary", daily_summaries::index);
 
             route.get("/contacts", contacts::index);
             route.post("/contacts", contacts::store);

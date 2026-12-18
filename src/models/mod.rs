@@ -1,6 +1,7 @@
 mod audit_log;
 mod campaign;
 mod contact;
+mod daily_summary;
 mod domain;
 mod import;
 mod inbox;
@@ -20,6 +21,7 @@ pub use contact::{
     Contact, ContactActivity, ContactFactory, ContactList, ContactListPolicy, ContactPolicy, ContactStatus,
     LawfulBasis, SubscriberType, Tag, VerificationStatus,
 };
+pub use daily_summary::DailySummary;
 pub use domain::{Domain, DomainFactory, DomainPolicy, RecordStatus};
 pub use import::{Duplicates, Import, ImportPolicy, ImportStatus};
 pub use inbox::{Conversation, ConversationPolicy, InboxCategory, InboxMessage, InboxMessagePolicy, MailboxSync};

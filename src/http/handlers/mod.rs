@@ -15,6 +15,7 @@ pub mod contact_verifications;
 pub mod contacts;
 pub mod conversation_replies;
 pub mod conversations;
+pub mod daily_summaries;
 pub mod dashboard;
 pub mod domain_checks;
 pub mod domains;

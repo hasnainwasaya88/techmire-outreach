@@ -14,6 +14,7 @@ export interface SharedProps {
         role?: string | null;
         abilities?: string[];
         inbox_unread?: number;
+        summary_unseen?: number;
     };
     [key: string]: unknown;
 }

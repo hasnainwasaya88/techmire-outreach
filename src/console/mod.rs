@@ -7,7 +7,7 @@ use laravel::schedule::{self, Schedule};
 
 use laravel::time::ToSpan;
 
-use crate::actions::{inbox, privacy, sending};
+use crate::actions::{daily_summaries, inbox, privacy, sending};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -22,6 +22,18 @@ fn schedule(schedule: &mut Schedule) {
         .name("send-campaigns")
         .every_minute()
         .without_overlapping_for(15.minutes());
+    // 16:30 UTC is 9:30 PM in Pakistan, which has no daylight saving...
+    schedule
+        .call(send_daily_summaries)
+        .name("daily-summaries")
+        .daily_at("16:30");
+}
+
+async fn send_daily_summaries() -> laravel::Result<()> {
+    let saved = daily_summaries::send_all().await?;
+    tracing::info!(saved, "daily summaries");
+
+    Ok(())
 }
 
 async fn send_campaigns() -> laravel::Result<()> {

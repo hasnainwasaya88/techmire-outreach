@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{Conversation, Organization, User};
+use crate::models::{Conversation, DailySummary, Organization, User};
 use crate::support::tenancy;
 
 pub struct HandleInertiaRequests;
@@ -32,9 +32,24 @@ impl inertia::Middleware for HandleInertiaRequests {
                     None => 0,
                 };
 
+                let summary_unseen = match user.current_organization_id {
+                    Some(id) => {
+                        DailySummary::query()
+                            .filter(
+                                DailySummary::organization_id.eq(id)
+                                    & DailySummary::user_id.eq(user.id)
+                                    & DailySummary::seen_at.is_null(),
+                            )
+                            .count()
+                            .await?
+                    }
+                    None => 0,
+                };
+
                 json!({
                     "user": { "id": user.id, "name": user.name, "email": user.email },
                     "inbox_unread": inbox_unread,
+                    "summary_unseen": summary_unseen,
                     "organization": organization.map(|org| json!({ "id": org.id, "name": org.name })),
                     "role": tenancy::role(user).await?,
                     "abilities": tenancy::abilities(user).await?,

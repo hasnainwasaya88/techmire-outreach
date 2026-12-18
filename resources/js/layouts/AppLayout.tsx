@@ -5,6 +5,7 @@ import type { SharedProps } from '../types';
 
 const navigation = [
     { label: 'Dashboard', href: '/dashboard' },
+    { label: 'Summary', href: '/summary' },
     { label: 'Mailboxes', href: '/mailboxes' },
     { label: 'Domains', href: '/domains' },
     { label: 'Contacts', href: '/contacts' },
@@ -47,6 +48,11 @@ export default function AppLayout({ title, children }: { title: string; children
                                 {item.href === '/inbox' && (auth.inbox_unread ?? 0) > 0 && (
                                     <span className="rounded-full bg-indigo-600 px-1.5 text-xs font-medium text-white">
                                         {auth.inbox_unread}
+                                    </span>
+                                )}
+                                {item.href === '/summary' && (auth.summary_unseen ?? 0) > 0 && (
+                                    <span className="rounded-full bg-green-600 px-1.5 text-xs font-medium text-white">
+                                        {auth.summary_unseen}
                                     </span>
                                 )}
                             </span>

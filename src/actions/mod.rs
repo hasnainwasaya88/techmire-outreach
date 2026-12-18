@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod campaigns;
 pub mod contacts;
+pub mod daily_summaries;
 pub mod domains;
 pub mod enrollments;
 pub mod imports;
